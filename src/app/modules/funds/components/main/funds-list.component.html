@@ -6,7 +6,7 @@
   @if (service.loading()) {
     <div class="flex justify-center py-16"><p-progressSpinner /></div>
   } @else {
-    <p-tabs>
+    <p-tabs value="children">
       <p-tablist>
         <p-tab value="children">{{ 'FUNDS.CHILDREN_FUND' | translate }}</p-tab>
         <p-tab value="internal">{{ 'FUNDS.INTERNAL_FUND' | translate }}</p-tab>

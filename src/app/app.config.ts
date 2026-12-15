@@ -18,7 +18,7 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(withInterceptors([apiInterceptor])),
     provideAnimationsAsync(),
     providePrimeNG({ theme: { preset: Aura, options: { darkModeSelector: false } } }),
-    provideTranslateService({ defaultLanguage: 'vi' }),
+    provideTranslateService({ lang: 'vi', fallbackLang: 'vi' }),
     provideTranslateHttpLoader({ prefix: './assets/i18n/', suffix: '.json' }),
     MessageService,
   ],

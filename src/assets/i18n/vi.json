@@ -30,7 +30,15 @@
     "GENERAL_FUND": "Quỹ Thiếu Nhi",
     "ORG_FUND": "Quỹ Xứ Đoàn",
     "MEMBER_COUNT": "Số lượng GLV",
-    "CHILDREN_COUNT": "Số lượng Thiếu Nhi"
+    "CHILDREN_COUNT": "Số lượng Thiếu Nhi",
+    "RECENT_ACTIVITIES": "Hoạt động gần đây",
+    "TEAMS": "Thiếu nhi theo đội",
+    "REVENUE": "Thu chi theo quý",
+    "NOTIFICATIONS": "Thông báo",
+    "NAME": "Họ và tên",
+    "ACTIVITY": "Hoạt động",
+    "DATE": "Ngày",
+    "STATUS": "Trạng thái"
   },
   "CHILDREN": {
     "TITLE": "Thiếu Nhi",

@@ -1,0 +1,55 @@
+{
+  "groups": [
+    {
+      "period": "HÔM NAY",
+      "items": [
+        {
+          "icon": "pi pi-wallet",
+          "color": "bg-blue-100",
+          "iconColor": "text-blue-500",
+          "message": "Đội Lũy Tre vừa nộp báo cáo thu quỹ tháng 12."
+        },
+        {
+          "icon": "pi pi-download",
+          "color": "bg-orange-100",
+          "iconColor": "text-orange-500",
+          "message": "Yêu cầu rút quỹ từ Xứ Đoàn đã được khởi tạo."
+        }
+      ]
+    },
+    {
+      "period": "HÔM QUA",
+      "items": [
+        {
+          "icon": "pi pi-user-plus",
+          "color": "bg-blue-100",
+          "iconColor": "text-blue-500",
+          "message": "3 thiếu nhi mới đã được thêm vào Đội Hoa Sim."
+        },
+        {
+          "icon": "pi pi-question",
+          "color": "bg-pink-100",
+          "iconColor": "text-pink-500",
+          "message": "Phụ huynh đặt câu hỏi về lịch sinh hoạt cuối tuần."
+        }
+      ]
+    },
+    {
+      "period": "TUẦN TRƯỚC",
+      "items": [
+        {
+          "icon": "pi pi-arrow-up",
+          "color": "bg-green-100",
+          "iconColor": "text-green-500",
+          "message": "Số lượng giáo lý viên tăng 12% so với tháng trước."
+        },
+        {
+          "icon": "pi pi-heart",
+          "color": "bg-purple-100",
+          "iconColor": "text-purple-500",
+          "message": "25 thành viên đã đăng ký tham gia gây quỹ mùa Vọng."
+        }
+      ]
+    }
+  ]
+}

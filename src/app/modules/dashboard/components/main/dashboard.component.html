@@ -3,55 +3,51 @@
     <p-progressSpinner />
   </div>
 } @else {
-  <div class="stat-card-grid">
+  <div class="grid grid-cols-12 gap-8">
+    <app-stats-widget
+      [label]="'DASHBOARD.GENERAL_FUND' | translate"
+      [value]="dashboardService.stats()?.generalFund | number"
+      icon="pi pi-wallet"
+      iconBg="neu-grad-blue"
+      trend="24 mới"
+      trendLabel="từ lần truy cập trước"
+      class="contents"
+    />
+    <app-stats-widget
+      [label]="'DASHBOARD.ORG_FUND' | translate"
+      [value]="dashboardService.stats()?.orgFund | number"
+      icon="pi pi-building"
+      iconBg="neu-grad-orange"
+      trend="+52%"
+      trendLabel="so với tuần trước"
+      class="contents"
+    />
+    <app-stats-widget
+      [label]="'DASHBOARD.MEMBER_COUNT' | translate"
+      [value]="dashboardService.stats()?.memberCount"
+      icon="pi pi-id-card"
+      iconBg="neu-grad-cyan"
+      trend="12"
+      trendLabel="giáo lý viên mới"
+      class="contents"
+    />
+    <app-stats-widget
+      [label]="'DASHBOARD.CHILDREN_COUNT' | translate"
+      [value]="dashboardService.stats()?.childrenCount"
+      icon="pi pi-users"
+      iconBg="neu-grad-purple"
+      trend="35"
+      trendLabel="thiếu nhi mới"
+      class="contents"
+    />
 
-    <p-card>
-      <div class="stat-card-inner">
-        <div class="stat-card-icon bg-blue-100 text-blue-700">
-          <span class="pi pi-wallet"></span>
-        </div>
-        <div>
-          <div class="stat-card-value">{{ dashboardService.stats()?.generalFund | number }}</div>
-          <div class="stat-card-label">{{ 'DASHBOARD.GENERAL_FUND' | translate }}</div>
-        </div>
-      </div>
-    </p-card>
-
-    <p-card>
-      <div class="stat-card-inner">
-        <div class="stat-card-icon bg-green-100 text-green-700">
-          <span class="pi pi-building"></span>
-        </div>
-        <div>
-          <div class="stat-card-value">{{ dashboardService.stats()?.orgFund | number }}</div>
-          <div class="stat-card-label">{{ 'DASHBOARD.ORG_FUND' | translate }}</div>
-        </div>
-      </div>
-    </p-card>
-
-    <p-card>
-      <div class="stat-card-inner">
-        <div class="stat-card-icon bg-orange-100 text-orange-700">
-          <span class="pi pi-id-card"></span>
-        </div>
-        <div>
-          <div class="stat-card-value">{{ dashboardService.stats()?.memberCount }}</div>
-          <div class="stat-card-label">{{ 'DASHBOARD.MEMBER_COUNT' | translate }}</div>
-        </div>
-      </div>
-    </p-card>
-
-    <p-card>
-      <div class="stat-card-inner">
-        <div class="stat-card-icon bg-purple-100 text-purple-700">
-          <span class="pi pi-users"></span>
-        </div>
-        <div>
-          <div class="stat-card-value">{{ dashboardService.stats()?.childrenCount }}</div>
-          <div class="stat-card-label">{{ 'DASHBOARD.CHILDREN_COUNT' | translate }}</div>
-        </div>
-      </div>
-    </p-card>
-
+    <div class="col-span-12 xl:col-span-6">
+      <app-recent-activities-widget [activities]="dummyData()?.activities ?? []" />
+      <app-teams-widget [teams]="dummyData()?.teams ?? []" />
+    </div>
+    <div class="col-span-12 xl:col-span-6">
+      <app-revenue-widget [revenue]="dummyData()?.revenue ?? null" />
+      <app-notifications-widget [groups]="dummyData()?.notifications ?? []" />
+    </div>
   </div>
 }
