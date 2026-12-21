@@ -7,6 +7,11 @@ import { InputTextModule } from 'primeng/inputtext';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
+import { ToastModule } from 'primeng/toast';
+import { TagModule } from 'primeng/tag';
+import { SkeletonModule } from 'primeng/skeleton';
+import { ConfirmPopupModule } from 'primeng/confirmpopup';
+import { ConfirmDialogModule } from 'primeng/confirmdialog';
 
 import { ClassesRoutingModule } from './classes-routing.module';
 import { ClassesListComponent } from './components/main/classes-list.component';
@@ -23,6 +28,11 @@ import { ClassesListComponent } from './components/main/classes-list.component';
     ProgressSpinnerModule,
     IconFieldModule,
     InputIconModule,
+    ToastModule,
+    TagModule,
+    SkeletonModule,
+    ConfirmPopupModule,
+    ConfirmDialogModule,
   ],
 })
 export class ClassesModule {}

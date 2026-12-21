@@ -5,6 +5,11 @@ import { TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { TabsModule } from 'primeng/tabs';
+import { ToastModule } from 'primeng/toast';
+import { TagModule } from 'primeng/tag';
+import { SkeletonModule } from 'primeng/skeleton';
+import { ConfirmPopupModule } from 'primeng/confirmpopup';
+import { ConfirmDialogModule } from 'primeng/confirmdialog';
 
 import { FundsRoutingModule } from './funds-routing.module';
 import { FundsListComponent } from './components/main/funds-list.component';
@@ -19,6 +24,11 @@ import { FundsListComponent } from './components/main/funds-list.component';
     ButtonModule,
     ProgressSpinnerModule,
     TabsModule,
+    ToastModule,
+    TagModule,
+    SkeletonModule,
+    ConfirmPopupModule,
+    ConfirmDialogModule,
   ],
 })
 export class FundsModule {}
