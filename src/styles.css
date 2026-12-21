@@ -76,6 +76,8 @@ app-notifications-widget {
   --text-color-secondary: var(--neu-muted);
   --primary-color: var(--p-primary-color);
   --content-border-radius: var(--neu-radius);
+  --layout-section-transition-duration: 0.2s;
+  --element-transition-duration: 0.2s;
 }
 
 html,

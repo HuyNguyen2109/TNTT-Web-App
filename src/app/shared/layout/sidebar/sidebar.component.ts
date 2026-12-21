@@ -35,7 +35,11 @@ export class SidebarComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.outsideClickListener = (event: Event) => {
-      if (!this.el.nativeElement.contains(event.target)) {
+      const target = event.target;
+      if (target instanceof Element && target.closest('.layout-menu-button')) {
+        return;
+      }
+      if (!this.el.nativeElement.contains(target)) {
         this.layoutService.hideMobileMenu();
       }
     };

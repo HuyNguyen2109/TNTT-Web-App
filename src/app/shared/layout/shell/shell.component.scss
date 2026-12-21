@@ -4,24 +4,6 @@
 }
 
 /* ===================================================
- * Global SAKAI CSS token aliases
- * Maps PrimeNG v18 tokens to SAKAI variable names
- * =================================================== */
-:root {
-  --surface-ground: var(--p-surface-100);
-  --surface-card: var(--p-content-background);
-  --surface-overlay: var(--p-overlay-popover-background);
-  --surface-hover: var(--p-content-hover-background);
-  --surface-border: var(--p-content-border-color);
-  --text-color: var(--p-text-color);
-  --text-color-secondary: var(--p-text-muted-color);
-  --primary-color: var(--p-primary-color);
-  --content-border-radius: var(--p-content-border-radius);
-  --layout-section-transition-duration: 0.2s;
-  --element-transition-duration: var(--p-transition-duration);
-}
-
-/* ===================================================
  * Layout wrapper — full viewport, position context
  * =================================================== */
 .layout-wrapper {
