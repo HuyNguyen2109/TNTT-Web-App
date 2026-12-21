@@ -25,6 +25,13 @@ async function sessionKeys() {
   return (await redis.keys(`${SESSION_PREFIX}*`)).sort();
 }
 
+async function clearTestSessions() {
+  const keys = await sessionKeys();
+  for (const key of keys) {
+    await redis.del(key);
+  }
+}
+
 async function loginThroughIdp(page, email) {
   await page.goto('/dashboard');
   await expect(page).toHaveURL(/\/login$/);
@@ -36,8 +43,10 @@ async function loginThroughIdp(page, email) {
 }
 
 test.beforeAll(async ({ request }) => {
-  redis = createClient({ url: 'redis://127.0.0.1:6379' });
+  // Test sessions live in Redis DB 1 (config.test.json), isolated from DB 0.
+  redis = createClient({ url: 'redis://127.0.0.1:6379/1' });
   await redis.connect();
+  await clearTestSessions();
 
   const register = await request.post(`${BACKEND_URL}/api/v1/users/register`, { data: TEST_USER });
   expect([201, 409]).toContain(register.status());
@@ -48,8 +57,14 @@ test.beforeAll(async ({ request }) => {
   expect(login.status()).toBe(200);
 });
 
+test.afterEach(async () => {
+  if (redis) await clearTestSessions();
+});
+
 test.afterAll(async () => {
-  if (redis) await redis.quit();
+  if (!redis) return;
+  await clearTestSessions();
+  await redis.quit();
 });
 
 test('unauthenticated /dashboard redirects to /login with a single SSO button', async ({ page }, testInfo) => {
@@ -75,6 +90,8 @@ test('SSO login for an existing user reaches /dashboard, stores session in Redis
   const sid = cookies.find((cookie) => cookie.name === 'connect.sid');
   expect(sid).toBeTruthy();
   expect(sid.httpOnly).toBe(true);
+  expect(sid.sameSite).toBe('Lax');
+  expect(sid.path).toBe('/');
   expect(sid.value.length).toBeGreaterThan(0);
   expect(await page.evaluate(() => document.cookie)).not.toContain('connect.sid');
 
@@ -131,7 +148,12 @@ test('logout clears the Redis session and blocks protected routes', async ({ pag
   const newKeys = (await sessionKeys()).filter((key) => !keysBefore.includes(key));
   expect(newKeys.length).toBeGreaterThan(0);
 
+  const endSessionRequestPromise = page.waitForRequest((request) =>
+    request.url().includes('/application/o/tntt/end-session'),
+  );
   await page.getByRole('button', { name: 'Đăng xuất' }).click();
+  const endSessionRequest = await endSessionRequestPromise;
+  expect(new URL(endSessionRequest.url()).searchParams.get('id_token_hint')).toBeTruthy();
   await expect(page).toHaveURL(/\/login$/);
 
   for (const key of newKeys) {
@@ -142,6 +164,26 @@ test('logout clears the Redis session and blocks protected routes', async ({ pag
 
   await page.goto('/dashboard');
   await expect(page).toHaveURL(/\/login$/);
+});
+
+test('OIDC callback error redirects to /login with error alert and no stack trace', async ({ page, request }) => {
+  const redirect = await request.get('/auth/callback?error=server_error', { maxRedirects: 0 });
+  expect(redirect.status()).toBe(302);
+  expect(redirect.headers()['location']).toBe('/login?error=sso_failed');
+
+  const response = await page.goto('/auth/callback?error=server_error');
+  expect(response.status()).toBe(200);
+  await expect(page).toHaveURL(/\/login\?error=sso_failed$/);
+
+  const alert = page.getByRole('alert');
+  await expect(alert).toBeVisible();
+  await expect(alert).toContainText('Đăng nhập SSO không thành công. Vui lòng thử lại.');
+  await expect(page.getByRole('button', { name: 'Đăng nhập với SSO' })).toBeVisible();
+
+  const bodyText = await page.locator('body').innerText();
+  expect(bodyText).not.toMatch(/AuthorizationError|TokenError|InternalOAuthError/);
+  expect(bodyText).not.toMatch(/\n\s+at\s+\S+:\d+:\d+/);
+  expect(bodyText).not.toContain('502 Bad Gateway');
 });
 
 test('BFF and backend reject unauthenticated API requests and forged tokens', async ({ request }) => {

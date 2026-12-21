@@ -15,17 +15,39 @@ const appRouter = require('./routes/appRoute');
 
 const app = express();
 const PORT = config.port || 3000;
+const NODE_ENV = process.env.NODE_ENV || 'dev';
 const BYPASS_AUTH = process.env.BYPASS_AUTH === 'true' || !!config.bypassAuth;
+// Local development uses Express's built-in MemoryStore so it can run without
+// Redis. Every other environment uses the Redis-backed connect-redis store.
+const USE_MEMORY_STORE = NODE_ENV === 'local';
 const SESSION_COOKIE_NAME = 'connect.sid';
-const SESSION_MAX_AGE_MS = (config.session.maxAgeHours || 8) * 60 * 60 * 1000;
+const SESSION_MAX_AGE_MS = (config.session.maxAgeHours || 1) * 60 * 60 * 1000;
 const SESSION_COOKIE_OPTIONS = {
   httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
+  secure: NODE_ENV === 'production',
   sameSite: 'lax',
   path: '/',
 };
 const REDIS_URL = (config.redis && config.redis.url) || 'redis://127.0.0.1:6379';
 const SESSION_PREFIX = (config.redis && config.redis.prefix) || 'tntt:bff:sess:';
+const REDIS_CONNECT_TIMEOUT_MS = 5000;
+
+if (config.trustProxy) {
+  app.set('trust proxy', config.trustProxy);
+}
+
+function sanitizeRedisUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    parsed.username = '';
+    parsed.password = '';
+    return parsed.toString();
+  } catch {
+    return '<invalid redis url>';
+  }
+}
+
+const SANITIZED_REDIS_URL = sanitizeRedisUrl(REDIS_URL);
 
 const DEV_USER = {
   id: 1,
@@ -50,27 +72,31 @@ if (BYPASS_AUTH) {
   console.warn('[BFF] ⚠️  AUTH BYPASS ENABLED — do not use in production');
 }
 
-// ── Redis (session store) ─────────────────────────────────────────────────────
-const redisClient = createClient({
-  url: REDIS_URL,
-  socket: {
-    connectTimeout: 5000,
-    reconnectStrategy: (retries) => {
-      if (retries >= 3) return new Error('Redis connection retries exhausted');
-      return Math.min(retries * 200, 1000);
+// ── Session store (Redis except local dev) ────────────────────────────────────
+let redisClient = null;
+let sessionStore = null;
+
+if (!USE_MEMORY_STORE) {
+  redisClient = createClient({
+    url: REDIS_URL,
+    socket: {
+      connectTimeout: REDIS_CONNECT_TIMEOUT_MS,
+      // Always return a finite, capped delay so node-redis keeps reconnecting
+      // after transient outages instead of terminating the loop forever.
+      reconnectStrategy: (retries) => Math.min(Math.max(retries, 1) * 200, 2000),
     },
-  },
-});
+  });
 
-redisClient.on('error', (err) => {
-  console.error('[BFF] Redis client error:', err.message);
-});
+  redisClient.on('error', (err) => {
+    console.error('[BFF] Redis client error:', err.message);
+  });
 
-const sessionStore = new RedisStore({
-  client: redisClient,
-  prefix: SESSION_PREFIX,
-  ttl: Math.floor(SESSION_MAX_AGE_MS / 1000),
-});
+  sessionStore = new RedisStore({
+    client: redisClient,
+    prefix: SESSION_PREFIX,
+    ttl: Math.floor(SESSION_MAX_AGE_MS / 1000),
+  });
+}
 
 // ── Security ──────────────────────────────────────────────────────────────────
 app.use(helmet({
@@ -99,8 +125,7 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // ── Session ───────────────────────────────────────────────────────────────────
-app.use(session({
-  store: sessionStore,
+const sessionMiddlewareOptions = {
   name: SESSION_COOKIE_NAME,
   secret: config.session.secret,
   resave: false,
@@ -109,7 +134,13 @@ app.use(session({
     ...SESSION_COOKIE_OPTIONS,
     maxAge: SESSION_MAX_AGE_MS,
   },
-}));
+};
+
+if (sessionStore) {
+  sessionMiddlewareOptions.store = sessionStore;
+}
+
+app.use(session(sessionMiddlewareOptions));
 
 // ── Passport (skipped when bypassAuth is true) ────────────────────────────────
 if (!BYPASS_AUTH) {
@@ -224,6 +255,59 @@ const verifySsoToken = async (idToken) => {
   }
 };
 
+const describeOidcError = (err) => {
+  if (!err) return 'unknown error';
+  const name = err.name || 'Error';
+  const code = err.code || (err.oauthError && err.oauthError.statusCode);
+  return code ? `${name} (${code})` : name;
+};
+
+async function completeSsoLogin(req, res, user) {
+  const idToken = user && user.idToken;
+  if (!idToken) {
+    console.warn('[BFF] OIDC callback succeeded without an ID token');
+    return destroySessionAndRedirect(req, res, '/login?error=sso_failed');
+  }
+
+  let result;
+  try {
+    result = await verifySsoToken(idToken);
+  } catch (err) {
+    const reason = err && err.name === 'AbortError' ? 'timeout' : (err && err.message) || 'network error';
+    console.error('[BFF] SSO verify request failed:', reason);
+    return destroySessionAndRedirect(req, res, '/login?error=sso_failed');
+  }
+
+  const errorCode = result.body && result.body.error && result.body.error.code;
+  if (result.status === 403 && errorCode === 'USER_NOT_FOUND') {
+    return destroySessionAndRedirect(req, res, '/access-denied');
+  }
+
+  const data = result.body && result.body.data;
+  if (
+    result.status !== 200 ||
+    !result.body ||
+    result.body.success !== true ||
+    !data ||
+    typeof data.token !== 'string' ||
+    !data.token
+  ) {
+    console.warn(`[BFF] SSO verify rejected with status ${result.status}`);
+    return destroySessionAndRedirect(req, res, '/login?error=sso_failed');
+  }
+
+  req.session.backendToken = data.token;
+  if (data.user) req.session.backendUser = data.user;
+
+  req.session.save((err) => {
+    if (err) {
+      console.error('[BFF] Failed to save session:', err.message);
+      return destroySessionAndRedirect(req, res, '/login?error=sso_failed');
+    }
+    res.redirect(302, '/dashboard');
+  });
+}
+
 if (BYPASS_AUTH) {
   // When IdP is unavailable: stub all auth endpoints so Angular keeps working.
   app.get('/auth/login',    (_req, res) => res.redirect('/'));
@@ -233,57 +317,37 @@ if (BYPASS_AUTH) {
 } else {
   app.get('/auth/login', passport.authenticate('openidconnect'));
 
-  app.get(
-    '/auth/callback',
-    passport.authenticate('openidconnect', { failureRedirect: '/login?error=sso_failed' }),
-    async (req, res) => {
-      const idToken = req.user && req.user.idToken;
-      if (!idToken) {
+  app.get('/auth/callback', (req, res, next) => {
+    passport.authenticate('openidconnect', (err, user, info) => {
+      if (err) {
+        console.warn(`[BFF] OIDC callback error: ${describeOidcError(err)}`);
         return destroySessionAndRedirect(req, res, '/login?error=sso_failed');
       }
 
-      let result;
-      try {
-        result = await verifySsoToken(idToken);
-      } catch (err) {
-        const reason = err && err.name === 'AbortError' ? 'timeout' : err.message;
-        console.error('[BFF] SSO verify request failed:', reason);
+      if (!user) {
+        const reason = info && info.message ? String(info.message).slice(0, 120) : 'authentication failed';
+        console.warn(`[BFF] OIDC callback rejected: ${reason}`);
         return destroySessionAndRedirect(req, res, '/login?error=sso_failed');
       }
 
-      if (result.status === 403) {
-        return destroySessionAndRedirect(req, res, '/access-denied');
-      }
-
-      const data = result.body && result.body.data;
-      if (
-        result.status !== 200 ||
-        !result.body ||
-        result.body.success !== true ||
-        !data ||
-        typeof data.token !== 'string' ||
-        !data.token
-      ) {
-        console.warn(`[BFF] SSO verify rejected with status ${result.status}`);
-        return destroySessionAndRedirect(req, res, '/login?error=sso_failed');
-      }
-
-      req.session.backendToken = data.token;
-      if (data.user) req.session.backendUser = data.user;
-      req.session.idToken = idToken;
-
-      req.session.save((err) => {
-        if (err) {
-          console.error('[BFF] Failed to save session:', err.message);
+      req.logIn(user, { session: true }, (loginErr) => {
+        if (loginErr) {
+          console.error(`[BFF] Failed to establish login session: ${describeOidcError(loginErr)}`);
           return destroySessionAndRedirect(req, res, '/login?error=sso_failed');
         }
-        res.redirect(302, '/dashboard');
+
+        completeSsoLogin(req, res, user).catch((verifyErr) => {
+          console.error(`[BFF] Unexpected SSO callback error: ${describeOidcError(verifyErr)}`);
+          if (!res.headersSent) {
+            destroySessionAndRedirect(req, res, '/login?error=sso_failed');
+          }
+        });
       });
-    },
-  );
+    })(req, res, next);
+  });
 
   app.get('/auth/logout', (req, res) => {
-    const idToken = req.session?.idToken || req.user?.idToken;
+    const idToken = req.user && req.user.idToken;
     const issuer = config.oidc.issuerUrl.replace(/\/$/, '');
     const postLogoutUri = encodeURIComponent(config.oidc.postLogoutRedirectUrl || '/');
     let endSessionUrl = `${issuer}/end-session/?post_logout_redirect_uri=${postLogoutUri}`;
@@ -327,8 +391,9 @@ const apiProxyMiddleware = createProxyMiddleware({
   pathRewrite: (path, req) => req.originalUrl || path,
   on: {
     proxyReq: (proxyReq, req) => {
-      // Never forward a browser-supplied Authorization header.
+      // Never forward a browser-supplied Authorization header or the BFF cookie.
       proxyReq.removeHeader('authorization');
+      proxyReq.removeHeader('cookie');
       const backendToken = req.session && req.session.backendToken;
       if (backendToken) {
         proxyReq.setHeader('Authorization', `Bearer ${backendToken}`);
@@ -355,18 +420,66 @@ const staticDir = path.join(__dirname, config.staticDir);
 app.use(express.static(staticDir));
 app.use('/', appRouter);
 
+// ── Final error handler ───────────────────────────────────────────────────────
+app.use((err, req, res, next) => {
+  console.error(`[BFF] Unhandled error on ${req.method} ${req.path}: ${describeOidcError(err)}`);
+
+  if (res.headersSent) return next(err);
+
+  if (req.path === '/auth' || req.path.startsWith('/auth/')) {
+    return destroySessionAndRedirect(req, res, '/login?error=sso_failed');
+  }
+
+  res.status(500).json({
+    success: false,
+    error: { code: 'INTERNAL_ERROR', message: 'Internal server error' },
+  });
+});
+
 // ── Start ─────────────────────────────────────────────────────────────────────
+function connectRedisWithTimeout() {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new Error(`connection timed out after ${REDIS_CONNECT_TIMEOUT_MS}ms`));
+    }, REDIS_CONNECT_TIMEOUT_MS);
+
+    redisClient.connect().then(
+      () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve();
+      },
+      (err) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
 async function start() {
-  try {
-    await redisClient.connect();
-    console.log(`[BFF] Redis connected: ${REDIS_URL}`);
-  } catch (err) {
-    console.error(`[BFF] Failed to connect to Redis at ${REDIS_URL}: ${err.message}`);
-    process.exit(1);
+  if (USE_MEMORY_STORE) {
+    console.log('[BFF] NODE_ENV=local — using in-memory session store (Redis disabled)');
+  } else {
+    try {
+      await connectRedisWithTimeout();
+      console.log(`[BFF] Redis connected: ${SANITIZED_REDIS_URL}`);
+    } catch (err) {
+      const reason = err && err.message ? err.message : 'unknown error';
+      console.error(`[BFF] Failed to connect to Redis at ${SANITIZED_REDIS_URL}: ${reason}`);
+      process.exit(1);
+    }
   }
 
   app.listen(PORT, () => {
-    console.log(`[BFF] listening on port ${PORT} (${process.env.NODE_ENV || 'local'})`);
+    console.log(`[BFF] listening on port ${PORT} (${NODE_ENV})`);
     console.log(`[BFF] serving static files from: ${staticDir}`);
   });
 }
