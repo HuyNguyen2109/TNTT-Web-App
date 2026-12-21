@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 
 /**
@@ -12,11 +12,4 @@ import { TranslateModule } from '@ngx-translate/core';
   templateUrl: './auth-callback.component.html',
   imports: [TranslateModule],
 })
-export class AuthCallbackComponent implements OnInit {
-  ngOnInit(): void {
-    // Fallback: redirect to home if BFF doesn't redirect within 10s
-    setTimeout(() => {
-      window.location.href = '/';
-    }, 10000);
-  }
-}
+export class AuthCallbackComponent {}

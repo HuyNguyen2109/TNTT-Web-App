@@ -1,14 +1,11 @@
 <p-toast />
-<div class="layout-wrapper" [ngClass]="layout.containerClass()">
+<div class="layout-wrapper" [ngClass]="layoutService.containerClass()">
   <app-topbar />
-  <div class="layout-body">
-    <app-sidebar />
-    <div class="layout-mask" (click)="layout.onMenuToggle()"></div>
-    <div class="layout-main-container">
-      <div class="layout-main">
-        <router-outlet />
-      </div>
-      <app-footer />
+  <app-sidebar />
+  <div class="layout-main-container">
+    <div class="layout-main">
+      <router-outlet />
     </div>
   </div>
+  <div class="layout-mask" (click)="onMaskClick()"></div>
 </div>

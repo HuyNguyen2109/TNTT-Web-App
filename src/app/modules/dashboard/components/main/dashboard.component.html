@@ -1,87 +1,53 @@
-@if (loading()) {
-  <div class="grid grid-cols-4 gap-6 mb-6">
-    @for (_ of [1,2,3,4]; track _) {
-      <p-card><p-skeleton width="100%" height="6rem" /></p-card>
-    }
+@if (dashboardService.loading()) {
+  <div class="flex items-center justify-center" style="height: 60vh;">
+    <p-progressSpinner />
   </div>
-  <p-skeleton width="100%" height="20rem" />
 } @else {
-  <div class="grid grid-cols-4 gap-6 mb-6">
-    <!-- Stat cards with trend indicators -->
-    <p-card [style]="{ 'border-radius': '12px' }">
-      <div class="flex items-center gap-4 py-1">
-        <div class="w-14 h-14 rounded-xl flex items-center justify-center text-2xl shrink-0 bg-blue-100 text-blue-700">
-          <span class="pi pi-wallet"></span>
-        </div>
-        <div>
-          <div class="text-3xl font-bold leading-none text-[var(--p-text-color)]">{{ stats()?.generalFund | number }}</div>
-          <div class="text-sm mt-1.5 text-[var(--p-text-color-secondary)]">{{ 'DASHBOARD.GENERAL_FUND' | translate }}</div>
-        </div>
-      </div>
-    </p-card>
+  <div class="grid grid-cols-12 gap-8">
+    <app-stats-widget
+      [label]="'DASHBOARD.GENERAL_FUND' | translate"
+      [value]="dashboardService.stats()?.generalFund | number"
+      icon="pi pi-wallet"
+      iconBg="neu-grad-blue"
+      trend="24 mới"
+      trendLabel="từ lần truy cập trước"
+      class="contents"
+    />
+    <app-stats-widget
+      [label]="'DASHBOARD.ORG_FUND' | translate"
+      [value]="dashboardService.stats()?.orgFund | number"
+      icon="pi pi-building"
+      iconBg="neu-grad-orange"
+      trend="+52%"
+      trendLabel="so với tuần trước"
+      class="contents"
+    />
+    <app-stats-widget
+      [label]="'DASHBOARD.MEMBER_COUNT' | translate"
+      [value]="dashboardService.stats()?.memberCount"
+      icon="pi pi-id-card"
+      iconBg="neu-grad-cyan"
+      trend="12"
+      trendLabel="giáo lý viên mới"
+      class="contents"
+    />
+    <app-stats-widget
+      [label]="'DASHBOARD.CHILDREN_COUNT' | translate"
+      [value]="dashboardService.stats()?.childrenCount"
+      icon="pi pi-users"
+      iconBg="neu-grad-purple"
+      trend="35"
+      trendLabel="thiếu nhi mới"
+      class="contents"
+    />
 
-    <p-card [style]="{ 'border-radius': '12px' }">
-      <div class="flex items-center gap-4 py-1">
-        <div class="w-14 h-14 rounded-xl flex items-center justify-center text-2xl shrink-0 bg-green-100 text-green-700">
-          <span class="pi pi-building"></span>
-        </div>
-        <div>
-          <div class="text-3xl font-bold leading-none text-[var(--p-text-color)]">{{ stats()?.orgFund | number }}</div>
-          <div class="text-sm mt-1.5 text-[var(--p-text-color-secondary)]">{{ 'DASHBOARD.ORG_FUND' | translate }}</div>
-        </div>
-      </div>
-    </p-card>
-
-    <p-card [style]="{ 'border-radius': '12px' }">
-      <div class="flex items-center gap-4 py-1">
-        <div class="w-14 h-14 rounded-xl flex items-center justify-center text-2xl shrink-0 bg-orange-100 text-orange-700">
-          <span class="pi pi-id-card"></span>
-        </div>
-        <div>
-          <div class="text-3xl font-bold leading-none text-[var(--p-text-color)]">{{ stats()?.memberCount }}</div>
-          <div class="text-sm mt-1.5 text-[var(--p-text-color-secondary)]">{{ 'DASHBOARD.MEMBER_COUNT' | translate }}</div>
-        </div>
-      </div>
-    </p-card>
-
-    <p-card [style]="{ 'border-radius': '12px' }">
-      <div class="flex items-center gap-4 py-1">
-        <div class="w-14 h-14 rounded-xl flex items-center justify-center text-2xl shrink-0 bg-purple-100 text-purple-700">
-          <span class="pi pi-users"></span>
-        </div>
-        <div>
-          <div class="text-3xl font-bold leading-none text-[var(--p-text-color)]">{{ stats()?.childrenCount }}</div>
-          <div class="text-sm mt-1.5 text-[var(--p-text-color-secondary)]">{{ 'DASHBOARD.CHILDREN_COUNT' | translate }}</div>
-        </div>
-      </div>
-    </p-card>
-
-  </div>
-
-  <!-- Recent Activity section -->
-  <p-card header="Hoạt động gần đây" [style]="{ 'border-radius': '12px' }">
-    <div class="flex flex-col gap-3">
-      <div class="flex items-center gap-3 py-2 border-b border-[var(--p-content-border-color)]">
-        <span class="pi pi-user-plus text-green-500 text-lg"></span>
-        <div class="flex-1">
-          <div class="text-sm font-medium">Đăng ký GLV mới</div>
-          <div class="text-xs text-[var(--p-text-muted-color)]">Hôm nay, 09:30</div>
-        </div>
-      </div>
-      <div class="flex items-center gap-3 py-2 border-b border-[var(--p-content-border-color)]">
-        <span class="pi pi-dollar text-blue-500 text-lg"></span>
-        <div class="flex-1">
-          <div class="text-sm font-medium">Cập nhật Quỹ Thiếu Nhi</div>
-          <div class="text-xs text-[var(--p-text-muted-color)]">Hôm qua, 14:15</div>
-        </div>
-      </div>
-      <div class="flex items-center gap-3 py-2">
-        <span class="pi pi-calendar-plus text-orange-500 text-lg"></span>
-        <div class="flex-1">
-          <div class="text-sm font-medium">Sự kiện mới được tạo</div>
-          <div class="text-xs text-[var(--p-text-muted-color)]">2 ngày trước</div>
-        </div>
-      </div>
+    <div class="col-span-12 xl:col-span-6">
+      <app-recent-activities-widget [activities]="dummyData()?.activities ?? []" />
+      <app-teams-widget [teams]="dummyData()?.teams ?? []" />
     </div>
-  </p-card>
+    <div class="col-span-12 xl:col-span-6">
+      <app-revenue-widget [revenue]="dummyData()?.revenue ?? null" />
+      <app-notifications-widget [groups]="dummyData()?.notifications ?? []" />
+    </div>
+  </div>
 }

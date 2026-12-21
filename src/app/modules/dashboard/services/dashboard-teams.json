@@ -1,0 +1,7 @@
+[
+  { "id": 1, "name": "Đội Lũy Tre", "subtitle": "Hiếu Sĩ", "percent": 85, "color": "bg-orange-500", "textColor": "text-orange-500" },
+  { "id": 2, "name": "Đội Hoa Sim", "subtitle": "Hiếu Nghĩa", "percent": 62, "color": "bg-cyan-500", "textColor": "text-cyan-500" },
+  { "id": 3, "name": "Đội Sen Trắng", "subtitle": "Mến Thánh", "percent": 74, "color": "bg-pink-500", "textColor": "text-pink-500" },
+  { "id": 4, "name": "Đội Lá Xanh", "subtitle": "Tân Sĩ", "percent": 45, "color": "bg-green-500", "textColor": "text-green-500" },
+  { "id": 5, "name": "Đội Bông Hồng", "subtitle": "Hiếu Linh", "percent": 91, "color": "bg-purple-500", "textColor": "text-purple-500" }
+]
