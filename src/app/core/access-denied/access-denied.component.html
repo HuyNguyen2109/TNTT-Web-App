@@ -1,0 +1,23 @@
+<main class="auth-page">
+  <section class="auth-card auth-card--warning" aria-labelledby="access-denied-title">
+    <div class="auth-icon auth-icon--warning" aria-hidden="true">
+      <i class="pi pi-exclamation-triangle"></i>
+    </div>
+
+    <h1 id="access-denied-title" class="auth-title">
+      {{ 'AUTH.ACCESS_DENIED_TITLE' | translate }}
+    </h1>
+    <p class="auth-subtitle auth-subtitle--message">
+      {{ 'AUTH.ACCESS_DENIED_MESSAGE' | translate }}
+    </p>
+
+    <button
+      pButton
+      type="button"
+      class="auth-submit"
+      icon="pi pi-arrow-left"
+      [label]="'AUTH.BACK_TO_LOGIN' | translate"
+      (click)="goToLogin()"
+    ></button>
+  </section>
+</main>

@@ -6,6 +6,8 @@ const session = require('express-session');
 const passport = require('passport');
 const helmet = require('helmet');
 const cors = require('cors');
+const { createClient } = require('redis');
+const RedisStore = require('connect-redis').default;
 const { createProxyMiddleware } = require('http-proxy-middleware');
 
 const config = require('./config/config');
@@ -14,10 +16,61 @@ const appRouter = require('./routes/appRoute');
 const app = express();
 const PORT = config.port || 3000;
 const BYPASS_AUTH = process.env.BYPASS_AUTH === 'true' || !!config.bypassAuth;
+const SESSION_COOKIE_NAME = 'connect.sid';
+const SESSION_MAX_AGE_MS = (config.session.maxAgeHours || 8) * 60 * 60 * 1000;
+const SESSION_COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax',
+  path: '/',
+};
+const REDIS_URL = (config.redis && config.redis.url) || 'redis://127.0.0.1:6379';
+const SESSION_PREFIX = (config.redis && config.redis.prefix) || 'tntt:bff:sess:';
+
+const DEV_USER = {
+  id: 1,
+  username: 'dev',
+  email: 'dev@local',
+  holyname: 'Gioan Baotixita',
+  fullname: 'Dev User (bypass)',
+  phone_number: '0901234567',
+  birthday: '1995-01-01',
+  holy_birthday: '2007-06-24',
+  type: 'admin',
+  class: null,
+  avatar: '',
+  avatarMimeType: '',
+  avatarLocation: '',
+  notifications: [],
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+};
 
 if (BYPASS_AUTH) {
   console.warn('[BFF] ⚠️  AUTH BYPASS ENABLED — do not use in production');
 }
+
+// ── Redis (session store) ─────────────────────────────────────────────────────
+const redisClient = createClient({
+  url: REDIS_URL,
+  socket: {
+    connectTimeout: 5000,
+    reconnectStrategy: (retries) => {
+      if (retries >= 3) return new Error('Redis connection retries exhausted');
+      return Math.min(retries * 200, 1000);
+    },
+  },
+});
+
+redisClient.on('error', (err) => {
+  console.error('[BFF] Redis client error:', err.message);
+});
+
+const sessionStore = new RedisStore({
+  client: redisClient,
+  prefix: SESSION_PREFIX,
+  ttl: Math.floor(SESSION_MAX_AGE_MS / 1000),
+});
 
 // ── Security ──────────────────────────────────────────────────────────────────
 app.use(helmet({
@@ -47,14 +100,14 @@ app.use(express.urlencoded({ extended: true }));
 
 // ── Session ───────────────────────────────────────────────────────────────────
 app.use(session({
+  store: sessionStore,
+  name: SESSION_COOKIE_NAME,
   secret: config.session.secret,
   resave: false,
   saveUninitialized: false,
   cookie: {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    maxAge: (config.session.maxAgeHours || 8) * 60 * 60 * 1000,
+    ...SESSION_COOKIE_OPTIONS,
+    maxAge: SESSION_MAX_AGE_MS,
   },
 }));
 
@@ -69,8 +122,11 @@ if (!BYPASS_AUTH) {
 const ensureAuthenticated = BYPASS_AUTH
   ? (_req, _res, next) => next()
   : (req, res, next) => {
-      if (req.isAuthenticated()) return next();
-      res.status(401).json({ message: 'Unauthenticated' });
+      if (req.isAuthenticated() && req.session && req.session.backendToken) return next();
+      res.status(401).json({
+        success: false,
+        error: { code: 'AUTH_REQUIRED', message: 'Unauthenticated' },
+      });
     };
 
 // ── Stub API (when bypassAuth is enabled and no backend is running) ───────────
@@ -80,6 +136,8 @@ if (BYPASS_AUTH) {
     console.warn(`[stub] ${req.method} ${req.path}`);
     next();
   });
+
+  app.get('/api/v1/users/me', (_req, res) => res.json({ success: true, data: DEV_USER }));
 
   // Fund entries (used by both dashboard and funds list pages)
   app.get('/api/childrenFund', (_req, res) => res.json([
@@ -113,59 +171,184 @@ if (BYPASS_AUTH) {
 }
 
 // ── Auth routes ───────────────────────────────────────────────────────────────
+const clearSessionCookie = (res) => {
+  res.clearCookie(SESSION_COOKIE_NAME, {
+    httpOnly: SESSION_COOKIE_OPTIONS.httpOnly,
+    secure: SESSION_COOKIE_OPTIONS.secure,
+    sameSite: SESSION_COOKIE_OPTIONS.sameSite,
+    path: SESSION_COOKIE_OPTIONS.path,
+  });
+};
+
+const destroySessionAndRedirect = (req, res, redirectTo) => {
+  const finish = () => {
+    clearSessionCookie(res);
+    res.redirect(302, redirectTo);
+  };
+
+  if (!req.session) return finish();
+
+  req.session.destroy((err) => {
+    if (err) console.error('[BFF] Failed to destroy session:', err.message);
+    finish();
+  });
+};
+
+const verifySsoToken = async (idToken) => {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+
+  try {
+    const response = await fetch(
+      `${config.backend.url.replace(/\/$/, '')}/api/v1/auth/sso/verify`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${idToken}`,
+          Accept: 'application/json',
+        },
+        signal: controller.signal,
+      },
+    );
+
+    let body = null;
+    try {
+      body = await response.json();
+    } catch {
+      body = null;
+    }
+
+    return { status: response.status, body };
+  } finally {
+    clearTimeout(timeout);
+  }
+};
+
 if (BYPASS_AUTH) {
   // When IdP is unavailable: stub all auth endpoints so Angular keeps working.
   app.get('/auth/login',    (_req, res) => res.redirect('/'));
   app.get('/auth/callback', (_req, res) => res.redirect('/'));
-  app.get('/auth/logout',   (_req, res) => res.redirect('/'));
-  app.get('/auth/user',     (_req, res) => res.json({
-    user: { id: 'bypass', displayName: 'Dev User (bypass)', email: 'dev@local' },
-  }));
+  app.get('/auth/logout',   (_req, res) => res.redirect('/login'));
+  app.get('/auth/user',     (_req, res) => res.json({ success: true, data: DEV_USER, user: DEV_USER }));
 } else {
   app.get('/auth/login', passport.authenticate('openidconnect'));
 
   app.get(
     '/auth/callback',
-    passport.authenticate('openidconnect', { failureRedirect: '/auth/login' }),
-    (req, res) => res.redirect('/'),
+    passport.authenticate('openidconnect', { failureRedirect: '/login?error=sso_failed' }),
+    async (req, res) => {
+      const idToken = req.user && req.user.idToken;
+      if (!idToken) {
+        return destroySessionAndRedirect(req, res, '/login?error=sso_failed');
+      }
+
+      let result;
+      try {
+        result = await verifySsoToken(idToken);
+      } catch (err) {
+        const reason = err && err.name === 'AbortError' ? 'timeout' : err.message;
+        console.error('[BFF] SSO verify request failed:', reason);
+        return destroySessionAndRedirect(req, res, '/login?error=sso_failed');
+      }
+
+      if (result.status === 403) {
+        return destroySessionAndRedirect(req, res, '/access-denied');
+      }
+
+      const data = result.body && result.body.data;
+      if (
+        result.status !== 200 ||
+        !result.body ||
+        result.body.success !== true ||
+        !data ||
+        typeof data.token !== 'string' ||
+        !data.token
+      ) {
+        console.warn(`[BFF] SSO verify rejected with status ${result.status}`);
+        return destroySessionAndRedirect(req, res, '/login?error=sso_failed');
+      }
+
+      req.session.backendToken = data.token;
+      if (data.user) req.session.backendUser = data.user;
+      req.session.idToken = idToken;
+
+      req.session.save((err) => {
+        if (err) {
+          console.error('[BFF] Failed to save session:', err.message);
+          return destroySessionAndRedirect(req, res, '/login?error=sso_failed');
+        }
+        res.redirect(302, '/dashboard');
+      });
+    },
   );
 
-  app.get('/auth/logout', (req, res, next) => {
-    const idToken = req.session?.idToken;
+  app.get('/auth/logout', (req, res) => {
+    const idToken = req.session?.idToken || req.user?.idToken;
+    const issuer = config.oidc.issuerUrl.replace(/\/$/, '');
+    const postLogoutUri = encodeURIComponent(config.oidc.postLogoutRedirectUrl || '/');
+    let endSessionUrl = `${issuer}/end-session/?post_logout_redirect_uri=${postLogoutUri}`;
+    if (idToken) endSessionUrl += `&id_token_hint=${encodeURIComponent(idToken)}`;
+
+    const finish = () => {
+      clearSessionCookie(res);
+      res.redirect(302, endSessionUrl);
+    };
 
     req.logout((err) => {
-      if (err) return next(err);
-      req.session.destroy(() => {
-        const issuer = config.oidc.issuerUrl.replace(/\/$/, '');
-        const postLogoutUri = encodeURIComponent(config.oidc.postLogoutRedirectUrl || '/');
-        let endSessionUrl = `${issuer}/end-session/?post_logout_redirect_uri=${postLogoutUri}`;
-        if (idToken) endSessionUrl += `&id_token_hint=${encodeURIComponent(idToken)}`;
-        res.redirect(endSessionUrl);
+      if (err) console.error('[BFF] Logout error:', err.message);
+
+      if (!req.session) return finish();
+
+      req.session.destroy((destroyErr) => {
+        if (destroyErr) console.error('[BFF] Failed to destroy session on logout:', destroyErr.message);
+        finish();
       });
     });
   });
 
+  // Thin compatibility endpoint; the Angular app uses /api/v1/users/me.
   app.get('/auth/user', (req, res) => {
-    if (req.isAuthenticated()) return res.json({ user: req.user });
-    res.status(401).json({ message: 'Unauthenticated' });
+    if (req.isAuthenticated() && req.session && req.session.backendUser) {
+      return res.json({ success: true, data: req.session.backendUser, user: req.session.backendUser });
+    }
+    res.status(401).json({
+      success: false,
+      error: { code: 'AUTH_REQUIRED', message: 'Unauthenticated' },
+    });
   });
 }
 
 // ── API proxy (protected) ─────────────────────────────────────────────────────
-app.use(
-  '/api',
-  ensureAuthenticated,
-  createProxyMiddleware({
-    target: config.backend.url,
-    changeOrigin: true,
-    on: {
-      error: (err, req, res) => {
-        console.error('[proxy error]', err.message);
-        res.status(502).json({ message: 'Bad Gateway' });
-      },
+const apiProxyMiddleware = createProxyMiddleware({
+  target: config.backend.url,
+  changeOrigin: true,
+  // Express strips the mounted `/api` prefix from req.url; restore the original
+  // path so `/api/v1/users/me` maps to the backend's `/api/v1/users/me`.
+  pathRewrite: (path, req) => req.originalUrl || path,
+  on: {
+    proxyReq: (proxyReq, req) => {
+      // Never forward a browser-supplied Authorization header.
+      proxyReq.removeHeader('authorization');
+      const backendToken = req.session && req.session.backendToken;
+      if (backendToken) {
+        proxyReq.setHeader('Authorization', `Bearer ${backendToken}`);
+      }
     },
-  }),
-);
+    error: (err, _req, res) => {
+      console.error('[proxy error]', err.message);
+      if (res && !res.headersSent && typeof res.status === 'function') {
+        res.status(502).json({
+          success: false,
+          error: { code: 'PROXY_ERROR', message: 'Bad Gateway' },
+        });
+      } else if (res && typeof res.end === 'function') {
+        res.end();
+      }
+    },
+  },
+});
+
+app.use('/api', ensureAuthenticated, apiProxyMiddleware);
 
 // ── SPA: serve Angular static build from server/public/www ───────────────────
 const staticDir = path.join(__dirname, config.staticDir);
@@ -173,8 +356,19 @@ app.use(express.static(staticDir));
 app.use('/', appRouter);
 
 // ── Start ─────────────────────────────────────────────────────────────────────
-app.listen(PORT, () => {
-  console.log(`[BFF] listening on port ${PORT} (${process.env.NODE_ENV || 'local'})`);
-  console.log(`[BFF] serving static files from: ${staticDir}`);
-});
+async function start() {
+  try {
+    await redisClient.connect();
+    console.log(`[BFF] Redis connected: ${REDIS_URL}`);
+  } catch (err) {
+    console.error(`[BFF] Failed to connect to Redis at ${REDIS_URL}: ${err.message}`);
+    process.exit(1);
+  }
 
+  app.listen(PORT, () => {
+    console.log(`[BFF] listening on port ${PORT} (${process.env.NODE_ENV || 'local'})`);
+    console.log(`[BFF] serving static files from: ${staticDir}`);
+  });
+}
+
+start();

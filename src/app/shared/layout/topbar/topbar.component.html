@@ -22,10 +22,10 @@
           [label]="userInitial()"
           shape="circle"
           class="layout-topbar-action"
-          [pTooltip]="auth.currentUser()?.displayName ?? ''"
+          [pTooltip]="auth.displayName()"
           tooltipPosition="bottom"
         />
-        <span class="layout-topbar-username">{{ auth.currentUser()?.displayName }}</span>
+        <span class="layout-topbar-username">{{ auth.displayName() }}</span>
         <button
           type="button"
           class="layout-topbar-action"

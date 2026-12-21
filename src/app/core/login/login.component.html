@@ -1,0 +1,26 @@
+<main class="auth-page">
+  <section class="auth-card" aria-labelledby="login-title">
+    <div class="auth-icon" aria-hidden="true">
+      <i class="pi pi-star-fill"></i>
+    </div>
+
+    <h1 id="login-title" class="auth-title">{{ 'AUTH.WELCOME_TITLE' | translate }}</h1>
+    <p class="auth-subtitle">{{ 'AUTH.LOGIN_SUBTITLE' | translate }}</p>
+
+    @if (error() === 'sso_failed') {
+      <div class="auth-alert" role="alert">
+        <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+        <span>{{ 'AUTH.SSO_FAILED' | translate }}</span>
+      </div>
+    }
+
+    <button
+      pButton
+      type="button"
+      class="auth-submit"
+      icon="pi pi-sign-in"
+      [label]="'AUTH.LOGIN_WITH_SSO' | translate"
+      (click)="loginWithSso()"
+    ></button>
+  </section>
+</main>

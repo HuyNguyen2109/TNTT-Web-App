@@ -11,6 +11,18 @@ export const routes: Routes = [
         m => m.AuthCallbackComponent,
       ),
   },
+  {
+    path: 'login',
+    loadComponent: () =>
+      import('./core/login/login.component').then(m => m.LoginComponent),
+  },
+  {
+    path: 'access-denied',
+    loadComponent: () =>
+      import('./core/access-denied/access-denied.component').then(
+        m => m.AccessDeniedComponent,
+      ),
+  },
 
   // All authenticated routes rendered inside the Shell layout
   {
