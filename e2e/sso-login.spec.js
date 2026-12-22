@@ -18,6 +18,7 @@ const EXISTING_EMAIL = 'giao.ly@example.com';
 const UNKNOWN_EMAIL = 'unknown.user@example.com';
 const UNVERIFIED_EMAIL = 'unverified.user@example.com';
 const USERINFO_EMAIL = 'userinfo.user@example.com';
+const PROXY_WRITE_EMAIL = 'proxy.user@example.com';
 const TEST_USER = {
   username: 'giao.ly',
   password: 'Password123!',
@@ -33,6 +34,14 @@ const USERINFO_EMAIL_USER = {
   holyname: 'Anna',
   email: USERINFO_EMAIL,
   phone_number: '0901234569',
+};
+const PROXY_WRITE_USER = {
+  username: 'proxy.user',
+  password: 'Password123!',
+  fullname: 'Proxy User',
+  holyname: 'Phaolô',
+  email: PROXY_WRITE_EMAIL,
+  phone_number: '0901234570',
 };
 const UNVERIFIED_EMAIL_USER = {
   username: 'unverified.user',
@@ -84,6 +93,11 @@ test.beforeAll(async ({ request }) => {
   });
   expect([201, 409]).toContain(registerUserInfo.status());
 
+  const registerProxyWrite = await request.post(`${BACKEND_URL}/api/v1/users/register`, {
+    data: PROXY_WRITE_USER,
+  });
+  expect([201, 409]).toContain(registerProxyWrite.status());
+
   const registerUnverified = await request.post(`${BACKEND_URL}/api/v1/users/register`, {
     data: UNVERIFIED_EMAIL_USER,
   });
@@ -91,10 +105,14 @@ test.beforeAll(async ({ request }) => {
 
   // Migration 0003: first-time SSO email linking is only allowed for verified
   // accounts. Reset fixtures so every run exercises first-time linking for
-  // giao.ly / userinfo.user and rejection for unverified.user.
+  // giao.ly / userinfo.user / proxy.user and rejection for unverified.user.
   await db.query(
     'UPDATE users SET sso_link_verified = true, sso_subject = NULL WHERE username = ANY($1::text[])',
-    [[TEST_USER.username, USERINFO_EMAIL_USER.username]],
+    [[TEST_USER.username, USERINFO_EMAIL_USER.username, PROXY_WRITE_USER.username]],
+  );
+  await db.query(
+    'UPDATE users SET fullname = $1 WHERE username = $2',
+    [PROXY_WRITE_USER.fullname, PROXY_WRITE_USER.username],
   );
   await db.query(
     'UPDATE users SET sso_link_verified = false, sso_subject = NULL WHERE username = $1',
@@ -169,6 +187,7 @@ test('SSO login for an existing user reaches /dashboard, stores session in Redis
   expect(newKeys.length).toBeGreaterThan(0);
   const sessionValues = await Promise.all(newKeys.map((key) => redis.get(key)));
   expect(sessionValues.some((value) => value && value.includes('"backendToken"'))).toBe(true);
+  expect(sessionValues.some((value) => value && value.includes('"accessToken"'))).toBe(false);
 
   // Same-origin API request through the BFF proxy returns the current user,
   // even if the browser tries to supply a forged Authorization header.
@@ -195,6 +214,34 @@ test('SSO login for an ID token without email claims falls back to userinfo and 
   );
   expect(result.rows).toHaveLength(1);
   expect(result.rows[0].sso_subject).toBe(`mock-idp|${USERINFO_EMAIL}`);
+});
+
+test('authenticated JSON PATCH through BFF proxy forwards body and strips client headers', async ({ page }) => {
+  await loginThroughIdp(page, PROXY_WRITE_EMAIL);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.locator('.layout-topbar-username')).toHaveText('Proxy User');
+
+  const result = await page.evaluate(async () => {
+    const meRes = await fetch('/api/v1/users/me');
+    const me = await meRes.json();
+    const patchRes = await fetch(`/api/v1/users/${me.data.id}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-OIDC-Access-Token': 'client-forged-access-token',
+      },
+      body: JSON.stringify({ fullname: 'Proxy User Updated' }),
+    });
+    const patchBody = await patchRes.json();
+    const afterRes = await fetch('/api/v1/users/me');
+    const afterBody = await afterRes.json();
+    return { patchStatus: patchRes.status, patchBody, after: afterBody.data };
+  });
+
+  expect(result.patchStatus).toBe(200);
+  expect(result.patchBody.success).toBe(true);
+  expect(result.patchBody.data.fullname).toBe('Proxy User Updated');
+  expect(result.after.fullname).toBe('Proxy User Updated');
 });
 
 test('SSO login for an unknown user goes to /access-denied and grants no session', async ({ page, context }) => {
@@ -259,7 +306,9 @@ test('logout clears the Redis session and blocks protected routes', async ({ pag
   );
   await page.getByRole('button', { name: 'Đăng xuất' }).click();
   const endSessionRequest = await endSessionRequestPromise;
-  expect(new URL(endSessionRequest.url()).searchParams.get('id_token_hint')).toBeTruthy();
+  const endSessionUrl = new URL(endSessionRequest.url());
+  expect(endSessionUrl.searchParams.get('id_token_hint')).toBeTruthy();
+  expect(endSessionUrl.searchParams.get('post_logout_redirect_uri')).toBe(BFF_ORIGIN);
   await expect(page).toHaveURL(/\/login$/);
 
   const topbar = page.locator('.layout-topbar');
@@ -315,6 +364,11 @@ test('BFF and backend reject unauthenticated API requests and forged tokens', as
     headers: { Authorization: 'Bearer forged.token.value' },
   });
   expect(bffForged.status()).toBe(401);
+
+  const unauthPatch = await request.patch('/api/v1/users/1', {
+    data: { fullname: 'Should Not Apply' },
+  });
+  expect(unauthPatch.status()).toBe(401);
 
   const ssoMissing = await request.post(`${BACKEND_URL}/api/v1/auth/sso/verify`);
   expect(ssoMissing.status()).toBe(401);

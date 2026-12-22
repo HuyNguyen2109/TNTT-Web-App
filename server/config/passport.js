@@ -3,6 +3,15 @@
 const OidcStrategy = require('passport-openidconnect');
 const config = require('./config');
 
+function registerPassportSession(passport) {
+  // Persist only the ID token (needed for backend verification during the
+  // callback and for logout's id_token_hint); never store the access token in
+  // the session. Register these at startup so existing Redis sessions still
+  // deserialize before OIDC discovery loads on the first /auth request.
+  passport.serializeUser((user, done) => done(null, { idToken: user.idToken }));
+  passport.deserializeUser((user, done) => done(null, user));
+}
+
 module.exports = (passport, metadata) => {
   if (!metadata || !metadata.issuer || !metadata.authorizationEndpoint || !metadata.tokenEndpoint) {
     throw new Error('OIDC discovery metadata is required to configure Passport');
@@ -47,9 +56,7 @@ module.exports = (passport, metadata) => {
     ),
   );
 
-  // Persist only the ID token (needed for backend verification during the
-  // callback and for logout's id_token_hint); never store the access token in
-  // the session.
-  passport.serializeUser((user, done) => done(null, { idToken: user.idToken }));
-  passport.deserializeUser((user, done) => done(null, user));
+  registerPassportSession(passport);
 };
+
+module.exports.registerPassportSession = registerPassportSession;

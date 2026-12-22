@@ -11,6 +11,7 @@ const RedisStore = require('connect-redis').default;
 const { createProxyMiddleware } = require('http-proxy-middleware');
 
 const config = require('./config/config');
+const configurePassport = require('./config/passport');
 const { discoverOidc } = require('./config/oidcDiscovery');
 const appRouter = require('./routes/appRoute');
 
@@ -97,10 +98,6 @@ app.use(cors({
   credentials: true,
 }));
 
-// ── Body parsing ──────────────────────────────────────────────────────────────
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-
 // ── Session ───────────────────────────────────────────────────────────────────
 const sessionMiddlewareOptions = {
   name: SESSION_COOKIE_NAME,
@@ -121,6 +118,7 @@ app.use(session(sessionMiddlewareOptions));
 
 // ── Passport ──────────────────────────────────────────────────────────────────
 app.use(passport.initialize());
+configurePassport.registerPassportSession(passport);
 app.use(passport.session());
 
 // OIDC discovery is loaded lazily on the first auth request and cached. The
@@ -135,7 +133,7 @@ function ensureOidcConfigured() {
   if (!oidcMetadataPromise) {
     oidcMetadataPromise = discoverOidc(config)
       .then((metadata) => {
-        require('./config/passport')(passport, metadata);
+        configurePassport(passport, metadata);
         oidcMetadata = metadata;
         oidcMetadataPromise = null;
         console.log(`[BFF] OIDC discovery loaded: issuer=${metadata.issuer}`);
@@ -293,7 +291,9 @@ app.get('/auth/callback', withOidc((req, res, next) => {
     }
 
     if (!user) {
-      const reason = info && info.message ? String(info.message).slice(0, 120) : 'authentication failed';
+      const reason = info && info.message
+        ? String(info.message).replace(/[\u0000-\u001f\u007f]+/g, ' ').slice(0, 120)
+        : 'authentication failed';
       console.warn(`[BFF] OIDC callback rejected: ${reason}`);
       return destroySessionAndRedirect(req, res, '/login?error=sso_failed');
     }
@@ -362,9 +362,10 @@ const apiProxyMiddleware = createProxyMiddleware({
   pathRewrite: (path, req) => req.originalUrl || path,
   on: {
     proxyReq: (proxyReq, req) => {
-      // Never forward a browser-supplied Authorization header or the BFF cookie.
+      // Never forward client-supplied credentials/headers or the BFF cookie.
       proxyReq.removeHeader('authorization');
       proxyReq.removeHeader('cookie');
+      proxyReq.removeHeader('x-oidc-access-token');
       const backendToken = req.session && req.session.backendToken;
       if (backendToken) {
         proxyReq.setHeader('Authorization', `Bearer ${backendToken}`);
@@ -386,6 +387,11 @@ const apiProxyMiddleware = createProxyMiddleware({
 
 app.use('/api', ensureAuthenticated, apiProxyMiddleware);
 
+// Body parsing for BFF-owned routes only. `/api/*` is proxied above while the
+// raw request stream is intact so POST/PATCH/PUT bodies reach the backend.
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+
 // ── SPA: serve Angular static build from server/public/www ───────────────────
 const staticDir = path.join(__dirname, config.staticDir);
 app.use(express.static(staticDir));
@@ -399,6 +405,21 @@ app.use((err, req, res, next) => {
 
   if (req.path === '/auth' || req.path.startsWith('/auth/')) {
     return destroySessionAndRedirect(req, res, '/login?error=sso_failed');
+  }
+
+  const errorStatus =
+    err && typeof err === 'object'
+      ? Number(err.statusCode ?? err.status)
+      : Number.NaN;
+  if (Number.isInteger(errorStatus) && errorStatus >= 400 && errorStatus < 500) {
+    const tooLarge = errorStatus === 413;
+    return res.status(errorStatus).json({
+      success: false,
+      error: {
+        code: tooLarge ? 'PAYLOAD_TOO_LARGE' : 'BAD_REQUEST',
+        message: tooLarge ? 'Request payload is too large' : 'Malformed request',
+      },
+    });
   }
 
   res.status(500).json({

@@ -75,12 +75,17 @@ Coverage includes:
 - ID-token-without-email login (`userinfo.user`) → backend calls discovered
   userinfo with `X-OIDC-Access-Token`, links/binds the account and reaches
   `/dashboard`;
+- authenticated JSON `PATCH` through the BFF proxy (`proxy.user`) → request
+  body reaches the backend, client `X-OIDC-Access-Token` is stripped, and the
+  updated profile is returned by `/api/v1/users/me`;
+- Redis sessions contain `backendToken` and never the OIDC `accessToken`;
 - unknown-user login → `/access-denied` with header login button and no session
   granted;
 - unverified-email-user login → `/access-denied` with no session cookie, `/api/v1/users/me` 401,
   no new Redis session key, and the DB row still has `sso_subject IS NULL`;
 - logout → lands on `/login` with header login button restored (no avatar/logout),
-  Redis session removed, protected routes blocked;
+  Redis session removed, protected routes blocked, and end-session URL carries
+  `id_token_hint` plus `post_logout_redirect_uri`;
 - OIDC callback error (`?error=server_error`) → `302 /login?error=sso_failed`
   with the Vietnamese alert and no stack trace/502 HTML;
 - unauthenticated and forged-token rejection at BFF and backend.

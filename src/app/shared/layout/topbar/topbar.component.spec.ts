@@ -55,7 +55,7 @@ describe('TopbarComponent', () => {
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('vi', {
       AUTH: { LOGIN_BUTTON: 'Đăng nhập', USER_PLACEHOLDER: 'Người dùng' },
-      NAV: { LOGOUT: 'Đăng xuất' },
+      NAV: { LOGOUT: 'Đăng xuất', MENU: 'Mở menu' },
     });
     translate.use('vi');
 
@@ -93,7 +93,11 @@ describe('TopbarComponent', () => {
     const { fixture } = await setup(baseUser);
 
     expect(fixture.nativeElement.querySelector('button.layout-topbar-login')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.layout-menu-button')).not.toBeNull();
+    const menuButton = fixture.nativeElement.querySelector(
+      'button.layout-menu-button',
+    ) as HTMLButtonElement | null;
+    expect(menuButton).not.toBeNull();
+    expect(menuButton?.getAttribute('aria-label')).toBe('Mở menu');
 
     const avatar = fixture.nativeElement.querySelector('.p-avatar') as HTMLElement | null;
     expect(avatar).not.toBeNull();
