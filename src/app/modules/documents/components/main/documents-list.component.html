@@ -11,11 +11,13 @@
           (input)="onSearch($event)"
         />
       </p-iconfield>
-      <p-button
-        icon="pi pi-upload"
-        [label]="'DOCUMENTS.UPLOAD' | translate"
-        severity="success"
-      />
+      @if (permissions.can('documents', 'create')) {
+        <p-button
+          icon="pi pi-upload"
+          [label]="'DOCUMENTS.UPLOAD' | translate"
+          severity="success"
+        />
+      }
     </div>
   </div>
 
@@ -46,8 +48,12 @@
           <td>{{ doc.documentName }}</td>
           <td>{{ doc.uploadedAt }}</td>
           <td>
-            <p-button icon="pi pi-download" [text]="true" severity="info" />
-            <p-button icon="pi pi-trash" [text]="true" severity="danger" />
+            @if (permissions.can('documents', 'view')) {
+              <p-button icon="pi pi-download" [text]="true" severity="info" />
+            }
+            @if (permissions.can('documents', 'delete')) {
+              <p-button icon="pi pi-trash" [text]="true" severity="danger" />
+            }
           </td>
         </tr>
       </ng-template>

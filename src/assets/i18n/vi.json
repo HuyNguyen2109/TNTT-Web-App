@@ -7,7 +7,8 @@
     "CLASSES": "Lớp",
     "EVENTS": "Sự kiện",
     "DOCUMENTS": "Tài liệu",
-    "LOGOUT": "Đăng xuất"
+    "LOGOUT": "Đăng xuất",
+    "MENU": "Mở menu"
   },
   "COMMON": {
     "SAVE": "Lưu",
@@ -100,6 +101,15 @@
     "DOWNLOAD": "Tải xuống"
   },
   "AUTH": {
-    "LOGGING_IN": "Đang xác thực, vui lòng chờ…"
+    "LOGGING_IN": "Đang xác thực, vui lòng chờ…",
+    "WELCOME_TITLE": "Chào mừng đến với Xứ Đoàn!",
+    "LOGIN_SUBTITLE": "Đăng nhập để tiếp tục",
+    "LOGIN_WITH_SSO": "Đăng nhập với SSO",
+    "LOGIN_BUTTON": "Đăng nhập",
+    "USER_PLACEHOLDER": "Người dùng",
+    "SSO_FAILED": "Đăng nhập SSO không thành công. Vui lòng thử lại.",
+    "ACCESS_DENIED_TITLE": "Truy cập bị từ chối",
+    "ACCESS_DENIED_MESSAGE": "Tài khoản của bạn chưa được cấp quyền truy cập vào hệ thống. Vui lòng liên hệ quản trị viên.",
+    "BACK_TO_LOGIN": "Quay lại đăng nhập"
   }
 }

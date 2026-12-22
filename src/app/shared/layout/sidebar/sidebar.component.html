@@ -1,6 +1,6 @@
 <div class="layout-sidebar">
   <nav class="layout-menu">
-    @for (item of navItems; track item.routerLink) {
+    @for (item of visibleNavItems(); track item.routerLink) {
       <li class="layout-menuitem">
         <a
           [routerLink]="item.routerLink"

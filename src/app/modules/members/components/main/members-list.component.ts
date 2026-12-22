@@ -1,6 +1,7 @@
 import { Component, inject, OnInit, ViewChild, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Table } from 'primeng/table';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { UserService } from '../../services/user.service';
 
 @Component({
@@ -12,6 +13,7 @@ import { UserService } from '../../services/user.service';
 export class MembersListComponent implements OnInit {
   @ViewChild('tableRef') tableRef!: Table;
   protected readonly service = inject(UserService);
+  protected readonly permissions = inject(PermissionsService);
   private readonly destroyRef = inject(DestroyRef);
 
   ngOnInit(): void {

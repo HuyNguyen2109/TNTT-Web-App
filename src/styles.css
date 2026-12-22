@@ -220,6 +220,14 @@ body .p-button.p-button-danger:not(.p-button-text):not(.p-button-outlined) {
   box-shadow: 0 8px 18px rgba(239, 68, 68, 0.3);
 }
 
+/* Auth pages CTA: dark emerald→sky gradient keeps white text >= 4.5:1 contrast */
+body .p-button.auth-submit:not(.p-button-text):not(.p-button-outlined):not(.p-button-rounded) {
+  background-color: #047857;
+  background-image: linear-gradient(135deg, #047857 0%, #0369a1 100%);
+  box-shadow: 0 8px 18px rgba(4, 120, 87, 0.32);
+  color: #fff;
+}
+
 /* Text / icon buttons become soft neumorphic chips */
 body .p-button.p-button-text,
 body .p-button.p-button-rounded {
