@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
@@ -9,6 +10,7 @@ describe('LoginComponent', () => {
     await TestBed.configureTestingModule({
       imports: [LoginComponent],
       providers: [
+        provideHttpClient(),
         provideRouter([]),
         provideTranslateService(),
         {
@@ -25,7 +27,7 @@ describe('LoginComponent', () => {
     const fixture = await setup();
     fixture.detectChanges();
 
-    const buttons = fixture.nativeElement.querySelectorAll('button');
+    const buttons = fixture.nativeElement.querySelectorAll('.auth-card button');
     expect(buttons.length).toBe(1);
 
     const component = fixture.componentInstance as unknown as { loginWithSso: () => void };

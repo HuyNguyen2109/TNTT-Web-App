@@ -104,6 +104,8 @@
     "WELCOME_TITLE": "Chào mừng đến với Xứ Đoàn!",
     "LOGIN_SUBTITLE": "Đăng nhập để tiếp tục",
     "LOGIN_WITH_SSO": "Đăng nhập với SSO",
+    "LOGIN_BUTTON": "Đăng nhập",
+    "USER_PLACEHOLDER": "Người dùng",
     "SSO_FAILED": "Đăng nhập SSO không thành công. Vui lòng thử lại.",
     "ACCESS_DENIED_TITLE": "Truy cập bị từ chối",
     "ACCESS_DENIED_MESSAGE": "Tài khoản của bạn chưa được cấp quyền truy cập vào hệ thống. Vui lòng liên hệ quản trị viên.",

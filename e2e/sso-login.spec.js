@@ -5,11 +5,18 @@ const { test, expect } = require('@playwright/test');
 const serverRequire = createRequire(path.resolve(__dirname, '..', 'server', 'package.json'));
 const { createClient } = serverRequire('redis');
 
-const BACKEND_URL = 'http://127.0.0.1:4000';
-const IDP_ORIGIN = 'http://127.0.0.1:4010';
+const backendDir = process.env.TNTT_BACKEND_DIR || path.resolve(__dirname, '..', '..', 'TNTT-Backend');
+const backendRequire = createRequire(path.resolve(backendDir, 'package.json'));
+const { Client } = backendRequire('pg');
+
+const BACKEND_URL = 'http://127.0.0.1:4100';
+const BFF_ORIGIN = 'http://127.0.0.1:3100';
+const IDP_ORIGIN = 'http://127.0.0.1:4110';
+const DATABASE_URL = process.env.E2E_DATABASE_URL || 'postgresql://tntt:tntt_password@localhost:5432/tntt';
 const SESSION_PREFIX = 'tntt:bff:sess:';
 const EXISTING_EMAIL = 'giao.ly@example.com';
 const UNKNOWN_EMAIL = 'unknown.user@example.com';
+const UNVERIFIED_EMAIL = 'unverified.user@example.com';
 const TEST_USER = {
   username: 'giao.ly',
   password: 'Password123!',
@@ -18,8 +25,17 @@ const TEST_USER = {
   email: EXISTING_EMAIL,
   phone_number: '0901234567',
 };
+const UNVERIFIED_EMAIL_USER = {
+  username: 'unverified.user',
+  password: 'Password123!',
+  fullname: 'Unverified User',
+  holyname: 'Phaolô',
+  email: UNVERIFIED_EMAIL,
+  phone_number: '0901234568',
+};
 
 let redis;
+let db;
 
 async function sessionKeys() {
   return (await redis.keys(`${SESSION_PREFIX}*`)).sort();
@@ -48,8 +64,28 @@ test.beforeAll(async ({ request }) => {
   await redis.connect();
   await clearTestSessions();
 
+  db = new Client({ connectionString: DATABASE_URL });
+  await db.connect();
+
   const register = await request.post(`${BACKEND_URL}/api/v1/users/register`, { data: TEST_USER });
   expect([201, 409]).toContain(register.status());
+
+  const registerUnverified = await request.post(`${BACKEND_URL}/api/v1/users/register`, {
+    data: UNVERIFIED_EMAIL_USER,
+  });
+  expect([201, 409]).toContain(registerUnverified.status());
+
+  // Migration 0003: first-time SSO email linking is only allowed for verified
+  // accounts. Reset fixtures so every run exercises first-time linking for
+  // giao.ly and rejection for unverified.user.
+  await db.query(
+    'UPDATE users SET sso_link_verified = true, sso_subject = NULL WHERE username = $1',
+    [TEST_USER.username],
+  );
+  await db.query(
+    'UPDATE users SET sso_link_verified = false, sso_subject = NULL WHERE username = $1',
+    [UNVERIFIED_EMAIL_USER.username],
+  );
 
   const login = await request.post(`${BACKEND_URL}/api/v1/users/login`, {
     data: { username: TEST_USER.username, password: TEST_USER.password },
@@ -62,31 +98,49 @@ test.afterEach(async () => {
 });
 
 test.afterAll(async () => {
-  if (!redis) return;
-  await clearTestSessions();
-  await redis.quit();
+  if (redis) {
+    await clearTestSessions();
+    await redis.quit();
+  }
+  if (db) await db.end();
 });
 
-test('unauthenticated /dashboard redirects to /login with a single SSO button', async ({ page }, testInfo) => {
+test('unauthenticated /dashboard redirects to /login with header Login button and a single SSO button', async ({ page }, testInfo) => {
   const response = await page.goto('/dashboard');
   expect(response.ok()).toBeTruthy();
   await expect(page).toHaveURL(/\/login$/);
+
+  // Auth-aware header on the public login page.
+  const topbar = page.locator('.layout-topbar');
+  await expect(topbar).toBeVisible();
+  await expect(topbar.getByRole('button', { name: 'Đăng nhập', exact: true })).toBeVisible();
+  await expect(topbar.locator('.p-avatar')).toHaveCount(0);
+  await expect(topbar.getByRole('button', { name: 'Đăng xuất' })).toHaveCount(0);
+
   await expect(page.getByRole('heading', { name: 'Chào mừng đến với Xứ Đoàn!' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Đăng nhập với SSO' })).toBeVisible();
   await expect(page.locator('.auth-card button')).toHaveCount(1);
   await expect(page.locator('.auth-card input')).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('login-page.png'), fullPage: true });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(topbar.getByRole('button', { name: 'Đăng nhập', exact: true })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('login-page-mobile.png'), fullPage: true });
 });
 
-test('SSO login for an existing user reaches /dashboard, stores session in Redis and injects Authorization to backend', async ({ page, context }) => {
+test('SSO login for an existing user reaches /dashboard, stores session in Redis and injects Authorization to backend', async ({ page, context }, testInfo) => {
   const keysBefore = await sessionKeys();
 
   await loginThroughIdp(page, EXISTING_EMAIL);
   await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.locator('.layout-topbar .p-avatar')).toBeVisible();
   await expect(page.locator('.layout-topbar-username')).toHaveText('Maria Giao Ly');
+  await expect(page.getByRole('button', { name: 'Đăng xuất' })).toBeVisible();
+  await expect(page.locator('.layout-topbar').getByRole('button', { name: 'Đăng nhập', exact: true })).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath('signed-in-header.png'), fullPage: true });
 
   // HttpOnly cookie belongs to the BFF session; JS cannot read it.
-  const cookies = await context.cookies('http://127.0.0.1:3000');
+  const cookies = await context.cookies(BFF_ORIGIN);
   const sid = cookies.find((cookie) => cookie.name === 'connect.sid');
   expect(sid).toBeTruthy();
   expect(sid.httpOnly).toBe(true);
@@ -121,11 +175,13 @@ test('SSO login for an unknown user goes to /access-denied and grants no session
 
   await loginThroughIdp(page, UNKNOWN_EMAIL);
   await expect(page).toHaveURL(/\/access-denied$/);
+  await expect(page.locator('.layout-topbar')).toBeVisible();
+  await expect(page.locator('.layout-topbar').getByRole('button', { name: 'Đăng nhập', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Truy cập bị từ chối' })).toBeVisible();
   await expect(page.getByText('Tài khoản của bạn chưa được cấp quyền truy cập vào hệ thống.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Quay lại đăng nhập' })).toBeVisible();
 
-  const cookies = await context.cookies('http://127.0.0.1:3000');
+  const cookies = await context.cookies(BFF_ORIGIN);
   expect(cookies.some((cookie) => cookie.name === 'connect.sid' && cookie.value)).toBe(false);
 
   const meStatus = await page.evaluate(async () => (await fetch('/api/v1/users/me')).status);
@@ -137,6 +193,29 @@ test('SSO login for an unknown user goes to /access-denied and grants no session
   await expect(page).toHaveURL(/\/login$/);
 
   await expect.poll(async () => sessionKeys()).toEqual(keysBefore);
+});
+
+test('SSO login for an unverified email account goes to /access-denied without linking or session', async ({ page, context }) => {
+  const keysBefore = await sessionKeys();
+
+  await loginThroughIdp(page, UNVERIFIED_EMAIL);
+  await expect(page).toHaveURL(/\/access-denied$/);
+  await expect(page.getByRole('heading', { name: 'Truy cập bị từ chối' })).toBeVisible();
+
+  const cookies = await context.cookies(BFF_ORIGIN);
+  expect(cookies.some((cookie) => cookie.name === 'connect.sid' && cookie.value)).toBe(false);
+
+  const meStatus = await page.evaluate(async () => (await fetch('/api/v1/users/me')).status);
+  expect(meStatus).toBe(401);
+
+  await expect.poll(async () => sessionKeys()).toEqual(keysBefore);
+
+  const result = await db.query(
+    'SELECT sso_subject FROM users WHERE username = $1',
+    [UNVERIFIED_EMAIL_USER.username],
+  );
+  expect(result.rows).toHaveLength(1);
+  expect(result.rows[0].sso_subject).toBeNull();
 });
 
 test('logout clears the Redis session and blocks protected routes', async ({ page, context }) => {
@@ -156,10 +235,16 @@ test('logout clears the Redis session and blocks protected routes', async ({ pag
   expect(new URL(endSessionRequest.url()).searchParams.get('id_token_hint')).toBeTruthy();
   await expect(page).toHaveURL(/\/login$/);
 
+  const topbar = page.locator('.layout-topbar');
+  await expect(topbar).toBeVisible();
+  await expect(topbar.getByRole('button', { name: 'Đăng nhập', exact: true })).toBeVisible();
+  await expect(topbar.locator('.p-avatar')).toHaveCount(0);
+  await expect(topbar.getByRole('button', { name: 'Đăng xuất' })).toHaveCount(0);
+
   for (const key of newKeys) {
     await expect.poll(async () => redis.get(key)).toBeNull();
   }
-  const cookies = await context.cookies('http://127.0.0.1:3000');
+  const cookies = await context.cookies(BFF_ORIGIN);
   expect(cookies.some((cookie) => cookie.name === 'connect.sid' && cookie.value)).toBe(false);
 
   await page.goto('/dashboard');

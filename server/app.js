@@ -16,7 +16,6 @@ const appRouter = require('./routes/appRoute');
 const app = express();
 const PORT = config.port || 3000;
 const NODE_ENV = process.env.NODE_ENV || 'dev';
-const BYPASS_AUTH = process.env.BYPASS_AUTH === 'true' || !!config.bypassAuth;
 // Local development uses Express's built-in MemoryStore so it can run without
 // Redis. Every other environment uses the Redis-backed connect-redis store.
 const USE_MEMORY_STORE = NODE_ENV === 'local';
@@ -48,29 +47,6 @@ function sanitizeRedisUrl(rawUrl) {
 }
 
 const SANITIZED_REDIS_URL = sanitizeRedisUrl(REDIS_URL);
-
-const DEV_USER = {
-  id: 1,
-  username: 'dev',
-  email: 'dev@local',
-  holyname: 'Gioan Baotixita',
-  fullname: 'Dev User (bypass)',
-  phone_number: '0901234567',
-  birthday: '1995-01-01',
-  holy_birthday: '2007-06-24',
-  type: 'admin',
-  class: null,
-  avatar: '',
-  avatarMimeType: '',
-  avatarLocation: '',
-  notifications: [],
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-};
-
-if (BYPASS_AUTH) {
-  console.warn('[BFF] ⚠️  AUTH BYPASS ENABLED — do not use in production');
-}
 
 // ── Session store (Redis except local dev) ────────────────────────────────────
 let redisClient = null;
@@ -142,64 +118,19 @@ if (sessionStore) {
 
 app.use(session(sessionMiddlewareOptions));
 
-// ── Passport (skipped when bypassAuth is true) ────────────────────────────────
-if (!BYPASS_AUTH) {
-  app.use(passport.initialize());
-  app.use(passport.session());
-  require('./config/passport')(passport);
-}
+// ── Passport ──────────────────────────────────────────────────────────────────
+app.use(passport.initialize());
+app.use(passport.session());
+require('./config/passport')(passport);
 
 // ── Auth guard (inlined) ──────────────────────────────────────────────────────
-const ensureAuthenticated = BYPASS_AUTH
-  ? (_req, _res, next) => next()
-  : (req, res, next) => {
-      if (req.isAuthenticated() && req.session && req.session.backendToken) return next();
-      res.status(401).json({
-        success: false,
-        error: { code: 'AUTH_REQUIRED', message: 'Unauthenticated' },
-      });
-    };
-
-// ── Stub API (when bypassAuth is enabled and no backend is running) ───────────
-if (BYPASS_AUTH) {
-  app.use('/api', (req, res, next) => {
-    if (req.method === 'OPTIONS') return next();
-    console.warn(`[stub] ${req.method} ${req.path}`);
-    next();
+const ensureAuthenticated = (req, res, next) => {
+  if (req.isAuthenticated() && req.session && req.session.backendToken) return next();
+  res.status(401).json({
+    success: false,
+    error: { code: 'AUTH_REQUIRED', message: 'Unauthenticated' },
   });
-
-  app.get('/api/v1/users/me', (_req, res) => res.json({ success: true, data: DEV_USER }));
-
-  // Fund entries (used by both dashboard and funds list pages)
-  app.get('/api/childrenFund', (_req, res) => res.json([
-    { date: '2026-06-15', amount: 5000000, note: 'Đóng góp đầu năm', type: 'income' },
-    { date: '2026-06-20', amount: 2000000, note: 'Mua sách giáo lý', type: 'expense' },
-    { date: '2026-06-25', amount: 3000000, note: 'Ủng hộ', type: 'income' },
-    { date: '2026-06-28', amount: 1500000, note: 'Văn phòng phẩm', type: 'expense' },
-    { date: '2026-06-29', amount: 1000000, note: 'Quỹ học bổng', type: 'income' },
-  ]));
-  app.get('/api/internalFund', (_req, res) => res.json([
-    { date: '2026-06-10', amount: 3000000, note: 'Thu quỹ tháng 6', type: 'income' },
-    { date: '2026-06-18', amount: 1500000, note: 'Chi phí sinh hoạt', type: 'expense' },
-    { date: '2026-06-22', amount: 2000000, note: 'Đóng góp từ thiện', type: 'income' },
-    { date: '2026-06-27', amount: 1000000, note: 'Sửa chữa CSVC', type: 'expense' },
-    { date: '2026-06-29', amount: 1500000, note: 'Đóng góp', type: 'income' },
-  ]));
-  app.get('/api/user/all',      (_req, res) => res.json([
-    { holyName: 'Gioan Baotixita', firstName: 'Nguyễn', lastName: 'Văn A', phone: '0901234567', email: 'vana@example.com' },
-    { holyName: 'Maria',           firstName: 'Trần',   lastName: 'Thị B', phone: '0901234568', email: 'thib@example.com' },
-  ]));
-  app.get('/api/children/count', (_req, res) => res.json({ count: 42 }));
-  app.get('/api/children/all/:page', (_req, res) => res.json([
-    { holyName: 'Phêrô', firstName: 'Lê', lastName: 'Văn C', birthday: '2015-03-15', classID: 'Lớp 1A', active: true },
-    { holyName: 'Anna',   firstName: 'Phạm', lastName: 'Thị D', birthday: '2016-07-22', classID: 'Lớp 2B', active: true },
-    { holyName: 'Phaolô', firstName: 'Đỗ', lastName: 'Văn E', birthday: '2014-11-08', classID: 'Lớp 3C', active: false },
-  ]));
-  app.get('/api/class/all',        (_req, res) => res.json([]));
-  app.get('/api/event/all',        (_req, res) => res.json([]));
-  app.get('/api/document/all',     (_req, res) => res.json([]));
-  // Funds detail (stubbed above as summary totals)
-}
+};
 
 // ── Auth routes ───────────────────────────────────────────────────────────────
 const clearSessionCookie = (res) => {
@@ -308,79 +239,71 @@ async function completeSsoLogin(req, res, user) {
   });
 }
 
-if (BYPASS_AUTH) {
-  // When IdP is unavailable: stub all auth endpoints so Angular keeps working.
-  app.get('/auth/login',    (_req, res) => res.redirect('/'));
-  app.get('/auth/callback', (_req, res) => res.redirect('/'));
-  app.get('/auth/logout',   (_req, res) => res.redirect('/login'));
-  app.get('/auth/user',     (_req, res) => res.json({ success: true, data: DEV_USER, user: DEV_USER }));
-} else {
-  app.get('/auth/login', passport.authenticate('openidconnect'));
+app.get('/auth/login', passport.authenticate('openidconnect'));
 
-  app.get('/auth/callback', (req, res, next) => {
-    passport.authenticate('openidconnect', (err, user, info) => {
-      if (err) {
-        console.warn(`[BFF] OIDC callback error: ${describeOidcError(err)}`);
-        return destroySessionAndRedirect(req, res, '/login?error=sso_failed');
-      }
-
-      if (!user) {
-        const reason = info && info.message ? String(info.message).slice(0, 120) : 'authentication failed';
-        console.warn(`[BFF] OIDC callback rejected: ${reason}`);
-        return destroySessionAndRedirect(req, res, '/login?error=sso_failed');
-      }
-
-      req.logIn(user, { session: true }, (loginErr) => {
-        if (loginErr) {
-          console.error(`[BFF] Failed to establish login session: ${describeOidcError(loginErr)}`);
-          return destroySessionAndRedirect(req, res, '/login?error=sso_failed');
-        }
-
-        completeSsoLogin(req, res, user).catch((verifyErr) => {
-          console.error(`[BFF] Unexpected SSO callback error: ${describeOidcError(verifyErr)}`);
-          if (!res.headersSent) {
-            destroySessionAndRedirect(req, res, '/login?error=sso_failed');
-          }
-        });
-      });
-    })(req, res, next);
-  });
-
-  app.get('/auth/logout', (req, res) => {
-    const idToken = req.user && req.user.idToken;
-    const issuer = config.oidc.issuerUrl.replace(/\/$/, '');
-    const postLogoutUri = encodeURIComponent(config.oidc.postLogoutRedirectUrl || '/');
-    let endSessionUrl = `${issuer}/end-session/?post_logout_redirect_uri=${postLogoutUri}`;
-    if (idToken) endSessionUrl += `&id_token_hint=${encodeURIComponent(idToken)}`;
-
-    const finish = () => {
-      clearSessionCookie(res);
-      res.redirect(302, endSessionUrl);
-    };
-
-    req.logout((err) => {
-      if (err) console.error('[BFF] Logout error:', err.message);
-
-      if (!req.session) return finish();
-
-      req.session.destroy((destroyErr) => {
-        if (destroyErr) console.error('[BFF] Failed to destroy session on logout:', destroyErr.message);
-        finish();
-      });
-    });
-  });
-
-  // Thin compatibility endpoint; the Angular app uses /api/v1/users/me.
-  app.get('/auth/user', (req, res) => {
-    if (req.isAuthenticated() && req.session && req.session.backendUser) {
-      return res.json({ success: true, data: req.session.backendUser, user: req.session.backendUser });
+app.get('/auth/callback', (req, res, next) => {
+  passport.authenticate('openidconnect', (err, user, info) => {
+    if (err) {
+      console.warn(`[BFF] OIDC callback error: ${describeOidcError(err)}`);
+      return destroySessionAndRedirect(req, res, '/login?error=sso_failed');
     }
-    res.status(401).json({
-      success: false,
-      error: { code: 'AUTH_REQUIRED', message: 'Unauthenticated' },
+
+    if (!user) {
+      const reason = info && info.message ? String(info.message).slice(0, 120) : 'authentication failed';
+      console.warn(`[BFF] OIDC callback rejected: ${reason}`);
+      return destroySessionAndRedirect(req, res, '/login?error=sso_failed');
+    }
+
+    req.logIn(user, { session: true }, (loginErr) => {
+      if (loginErr) {
+        console.error(`[BFF] Failed to establish login session: ${describeOidcError(loginErr)}`);
+        return destroySessionAndRedirect(req, res, '/login?error=sso_failed');
+      }
+
+      completeSsoLogin(req, res, user).catch((verifyErr) => {
+        console.error(`[BFF] Unexpected SSO callback error: ${describeOidcError(verifyErr)}`);
+        if (!res.headersSent) {
+          destroySessionAndRedirect(req, res, '/login?error=sso_failed');
+        }
+      });
+    });
+  })(req, res, next);
+});
+
+app.get('/auth/logout', (req, res) => {
+  const idToken = req.user && req.user.idToken;
+  const issuer = config.oidc.issuerUrl.replace(/\/$/, '');
+  const postLogoutUri = encodeURIComponent(config.oidc.postLogoutRedirectUrl || '/');
+  let endSessionUrl = `${issuer}/end-session/?post_logout_redirect_uri=${postLogoutUri}`;
+  if (idToken) endSessionUrl += `&id_token_hint=${encodeURIComponent(idToken)}`;
+
+  const finish = () => {
+    clearSessionCookie(res);
+    res.redirect(302, endSessionUrl);
+  };
+
+  req.logout((err) => {
+    if (err) console.error('[BFF] Logout error:', err.message);
+
+    if (!req.session) return finish();
+
+    req.session.destroy((destroyErr) => {
+      if (destroyErr) console.error('[BFF] Failed to destroy session on logout:', destroyErr.message);
+      finish();
     });
   });
-}
+});
+
+// Thin compatibility endpoint; the Angular app uses /api/v1/users/me.
+app.get('/auth/user', (req, res) => {
+  if (req.isAuthenticated() && req.session && req.session.backendUser) {
+    return res.json({ success: true, data: req.session.backendUser, user: req.session.backendUser });
+  }
+  res.status(401).json({
+    success: false,
+    error: { code: 'AUTH_REQUIRED', message: 'Unauthenticated' },
+  });
+});
 
 // ── API proxy (protected) ─────────────────────────────────────────────────────
 const apiProxyMiddleware = createProxyMiddleware({

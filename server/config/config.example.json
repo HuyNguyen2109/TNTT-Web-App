@@ -1,6 +1,5 @@
 {
   "port": 3000,
-  "bypassAuth": false,
   "trustProxy": 1,
   "session": {
     "secret": "CHANGE_ME_to_a_long_random_string",

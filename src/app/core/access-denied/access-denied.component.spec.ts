@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
 import { provideRouter, Router } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
 import { AccessDeniedComponent } from './access-denied.component';
@@ -7,7 +8,7 @@ describe('AccessDeniedComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AccessDeniedComponent],
-      providers: [provideRouter([]), provideTranslateService()],
+      providers: [provideHttpClient(), provideRouter([]), provideTranslateService()],
     }).compileComponents();
   });
 
@@ -18,7 +19,9 @@ describe('AccessDeniedComponent', () => {
 
     fixture.detectChanges();
 
-    const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement | null;
+    const button = fixture.nativeElement.querySelector(
+      '.auth-card button',
+    ) as HTMLButtonElement | null;
     expect(button).not.toBeNull();
     button?.click();
 

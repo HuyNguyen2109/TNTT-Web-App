@@ -1,20 +1,19 @@
 {
-  "port": 3000,
-  "bypassAuth": false,
+  "port": 3100,
   "trustProxy": 0,
   "session": {
     "secret": "test-secret-do-not-use-in-production",
     "maxAgeHours": 1
   },
   "oidc": {
-    "issuerUrl": "http://127.0.0.1:4010/application/o/tntt/",
+    "issuerUrl": "http://127.0.0.1:4110/application/o/tntt/",
     "clientId": "tntt-web",
     "clientSecret": "tntt-test-secret",
-    "callbackUrl": "http://127.0.0.1:3000/auth/callback",
-    "postLogoutRedirectUrl": "http://127.0.0.1:3000"
+    "callbackUrl": "http://127.0.0.1:3100/auth/callback",
+    "postLogoutRedirectUrl": "http://127.0.0.1:3100"
   },
   "backend": {
-    "url": "http://127.0.0.1:4000"
+    "url": "http://127.0.0.1:4100"
   },
   "redis": {
     "url": "redis://127.0.0.1:6379/1"

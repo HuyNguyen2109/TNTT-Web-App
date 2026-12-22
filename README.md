@@ -23,7 +23,6 @@ Configuration lives in `server/config/config.<NODE_ENV>.json` (no `.env` file). 
 | Field | Purpose |
 | --- | --- |
 | `port` | BFF listen port (default `3000`) |
-| `bypassAuth` | Dev stub mode; bypasses OIDC and backend verification |
 | `trustProxy` | Passed to Express `app.set('trust proxy', ...)` when truthy (e.g. `1` behind one TLS-terminating reverse proxy; `0`/`false` when direct) |
 | `session.secret` | `express-session` signing secret |
 | `session.maxAgeHours` | Session/cookie TTL (default `1`). Keep aligned with the backend `JWT_TTL_SECONDS` (e.g. `3600` seconds = `1` hour) |
@@ -34,7 +33,7 @@ Configuration lives in `server/config/config.<NODE_ENV>.json` (no `.env` file). 
 
 ### Session stores by environment
 
-- **`NODE_ENV=local`**: uses Express's built-in in-memory session store (`MemoryStore`). No Redis client is created or connected, so local bypass mode works without Redis.
+- **`NODE_ENV=local`**: uses Express's built-in in-memory session store (`MemoryStore`). No Redis client is created or connected, so local development works without Redis. Local development still uses the real SSO login flow and backend verification configured in `server/config/config.local.json` (there is no dummy user or auth bypass).
 - **All other environments (`dev`, `qa`, `test`, `production`)**: uses Redis via `connect-redis` with key prefix `tntt:bff:sess:`. Redis is required; startup fails fast (5s connect timeout, non-zero exit) if it is unreachable, and runtime reconnects use a capped backoff. Startup logs redact Redis credentials.
 
 ### Production reverse proxy / TLS
@@ -43,13 +42,13 @@ Terminate TLS at the reverse proxy and forward `X-Forwarded-Proto: https`; set `
 
 ## Auth routes
 
-- `GET /auth/login` — redirects the browser to the IdP authorization endpoint via Passport (`passport-openidconnect`, state + nonce). In bypass mode redirects to `/`.
+- `GET /auth/login` — redirects the browser to the IdP authorization endpoint via Passport (`passport-openidconnect`, state + nonce).
 - `GET /auth/callback` — completes Passport OIDC login, then verifies the ID token server-side with `POST ${backend.url}/api/v1/auth/sso/verify` (`Authorization: Bearer <idToken>`):
   - `200` with `data.token`: saves `backendToken` (and cached `backendUser`) in the session and redirects to `/dashboard`.
   - `403` with `error.code === 'USER_NOT_FOUND'`: destroys the session, clears the cookie and redirects to `/access-denied`.
   - Any other failure (including `401`, `5xx`, timeouts, `403 SSO_IDENTITY_CONFLICT`, OIDC errors such as `?error=server_error`): logs concisely, destroys the session, clears the cookie and redirects to `/login?error=sso_failed`. No stack traces or HTML error pages are returned.
-- `GET /auth/logout` — builds the IdP end-session URL with `post_logout_redirect_uri` and `id_token_hint` (from the stored Passport `idToken`), destroys the session, clears the cookie and redirects to the IdP. In bypass mode redirects to `/login`.
-- `GET /auth/user` — thin compatibility endpoint; the Angular app uses `/api/v1/users/me` through the proxy.
+- `GET /auth/logout` — builds the IdP end-session URL with `post_logout_redirect_uri` and `id_token_hint` (from the stored Passport `idToken`), destroys the session, clears the cookie and redirects to the IdP.
+- `GET /auth/user` — thin authenticated session endpoint returning the cached `backendUser` (or `401 AUTH_REQUIRED`); the Angular app uses `/api/v1/users/me` through the proxy.
 - `/auth/*` errors fall through to the final error handler, which redirects to `/login?error=sso_failed`; other unhandled errors return JSON `500 INTERNAL_ERROR`.
 
 ## Running
@@ -62,7 +61,7 @@ cd server && npm install && cd ..
 # Build Angular SPA into server/public/www
 npm run build
 
-# Local dev BFF (NODE_ENV=local: MemoryStore, bypassAuth stubs, no Redis required)
+# Local dev BFF (NODE_ENV=local: MemoryStore, real SSO via config.local.json, no Redis required)
 npm run start:server:local
 
 # Other environments (e.g. test) require reachable Redis + backend + IdP

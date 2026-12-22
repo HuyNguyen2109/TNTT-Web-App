@@ -5,7 +5,7 @@
 import crypto from 'node:crypto';
 import http from 'node:http';
 
-const PORT = Number(process.env.MOCK_IDP_PORT || 4010);
+const PORT = Number(process.env.MOCK_IDP_PORT || 4110);
 const ISSUER = (process.env.MOCK_IDP_ISSUER || `http://127.0.0.1:${PORT}/application/o/tntt/`).replace(/\/?$/, '/');
 const CLIENT_ID = process.env.MOCK_IDP_CLIENT_ID || 'tntt-web';
 const CLIENT_SECRET = process.env.MOCK_IDP_CLIENT_SECRET || 'tntt-test-secret';
@@ -66,7 +66,7 @@ function isAllowedRedirect(uri) {
   try {
     const parsed = new URL(uri);
     return ['127.0.0.1', 'localhost'].includes(parsed.hostname)
-      && ['3000', '4200'].includes(parsed.port)
+      && parsed.port === '3100'
       && parsed.pathname === '/auth/callback';
   } catch {
     return false;
@@ -251,10 +251,10 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/application/o/tntt/end-session') {
       const postLogout = url.searchParams.get('post_logout_redirect_uri') || '';
-      let target = 'http://127.0.0.1:3000';
+      let target = 'http://127.0.0.1:3100';
       try {
         const parsed = new URL(postLogout);
-        if (['127.0.0.1', 'localhost'].includes(parsed.hostname) && parsed.port === '3000') {
+        if (['127.0.0.1', 'localhost'].includes(parsed.hostname) && parsed.port === '3100') {
           target = parsed.toString();
         }
       } catch {
