@@ -16,6 +16,10 @@ Browser (Angular SPA) ──cookie session──▶ BFF (Express + Passport)
 - The BFF owns the OIDC flow and keeps both the IdP `idToken` (minimal Passport session payload) and the backend JWT (`session.backendToken`) server-side in Redis.
 - `/api/*` requires an authenticated Passport session with `backendToken`; the proxy injects `Authorization: Bearer <backendToken>` and strips any client-supplied `Authorization` and `Cookie` headers before forwarding to `config.backend.url`.
 
+## Roles & permissions
+
+The Admin/Viewer role matrix, backend `type` normalization, and route/sidebar/UI enforcement are documented in [docs/role-matrix.md](docs/role-matrix.md).
+
 ## BFF / SSO configuration
 
 Configuration lives in `server/config/config.<NODE_ENV>.json` (no `.env` file). Copy `server/config/config.example.json` and adjust:
