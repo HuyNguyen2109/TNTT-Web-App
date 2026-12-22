@@ -11,6 +11,7 @@ const RedisStore = require('connect-redis').default;
 const { createProxyMiddleware } = require('http-proxy-middleware');
 
 const config = require('./config/config');
+const { discoverOidc } = require('./config/oidcDiscovery');
 const appRouter = require('./routes/appRoute');
 
 const app = express();
@@ -121,7 +122,43 @@ app.use(session(sessionMiddlewareOptions));
 // ── Passport ──────────────────────────────────────────────────────────────────
 app.use(passport.initialize());
 app.use(passport.session());
-require('./config/passport')(passport);
+
+// OIDC discovery is loaded lazily on the first auth request and cached. The
+// discovered issuer/endpoints are authoritative (e.g. Zitadel uses
+// /oauth/v2/authorize, /oauth/v2/token, /oidc/v1/end_session rather than
+// Authentik-style paths derived from the issuer URL).
+let oidcMetadata = null;
+let oidcMetadataPromise = null;
+
+function ensureOidcConfigured() {
+  if (oidcMetadata) return Promise.resolve(oidcMetadata);
+  if (!oidcMetadataPromise) {
+    oidcMetadataPromise = discoverOidc(config)
+      .then((metadata) => {
+        require('./config/passport')(passport, metadata);
+        oidcMetadata = metadata;
+        oidcMetadataPromise = null;
+        console.log(`[BFF] OIDC discovery loaded: issuer=${metadata.issuer}`);
+        return metadata;
+      })
+      .catch((error) => {
+        oidcMetadataPromise = null;
+        throw error;
+      });
+  }
+  return oidcMetadataPromise;
+}
+
+function withOidc(handler) {
+  return (req, res, next) => {
+    ensureOidcConfigured()
+      .then(() => handler(req, res, next))
+      .catch((error) => {
+        console.error(`[BFF] OIDC discovery/configuration failed: ${error.message}`);
+        next(error);
+      });
+  };
+}
 
 // ── Auth guard (inlined) ──────────────────────────────────────────────────────
 const ensureAuthenticated = (req, res, next) => {
@@ -239,9 +276,11 @@ async function completeSsoLogin(req, res, user) {
   });
 }
 
-app.get('/auth/login', passport.authenticate('openidconnect'));
+app.get('/auth/login', withOidc((req, res, next) => {
+  passport.authenticate('openidconnect')(req, res, next);
+}));
 
-app.get('/auth/callback', (req, res, next) => {
+app.get('/auth/callback', withOidc((req, res, next) => {
   passport.authenticate('openidconnect', (err, user, info) => {
     if (err) {
       console.warn(`[BFF] OIDC callback error: ${describeOidcError(err)}`);
@@ -268,14 +307,18 @@ app.get('/auth/callback', (req, res, next) => {
       });
     });
   })(req, res, next);
-});
+}));
 
-app.get('/auth/logout', (req, res) => {
+app.get('/auth/logout', withOidc((req, res) => {
   const idToken = req.user && req.user.idToken;
-  const issuer = config.oidc.issuerUrl.replace(/\/$/, '');
-  const postLogoutUri = encodeURIComponent(config.oidc.postLogoutRedirectUrl || '/');
-  let endSessionUrl = `${issuer}/end-session/?post_logout_redirect_uri=${postLogoutUri}`;
-  if (idToken) endSessionUrl += `&id_token_hint=${encodeURIComponent(idToken)}`;
+  const postLogoutRedirect = config.oidc.postLogoutRedirectUrl || '/';
+  let endSessionUrl = postLogoutRedirect;
+  if (oidcMetadata && oidcMetadata.endSessionEndpoint) {
+    const endSession = new URL(oidcMetadata.endSessionEndpoint);
+    endSession.searchParams.set('post_logout_redirect_uri', postLogoutRedirect);
+    if (idToken) endSession.searchParams.set('id_token_hint', idToken);
+    endSessionUrl = endSession.toString();
+  }
 
   const finish = () => {
     clearSessionCookie(res);
@@ -292,7 +335,7 @@ app.get('/auth/logout', (req, res) => {
       finish();
     });
   });
-});
+}));
 
 // Thin compatibility endpoint; the Angular app uses /api/v1/users/me.
 app.get('/auth/user', (req, res) => {

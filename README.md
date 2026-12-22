@@ -26,7 +26,7 @@ Configuration lives in `server/config/config.<NODE_ENV>.json` (no `.env` file). 
 | `trustProxy` | Passed to Express `app.set('trust proxy', ...)` when truthy (e.g. `1` behind one TLS-terminating reverse proxy; `0`/`false` when direct) |
 | `session.secret` | `express-session` signing secret |
 | `session.maxAgeHours` | Session/cookie TTL (default `1`). Keep aligned with the backend `JWT_TTL_SECONDS` (e.g. `3600` seconds = `1` hour) |
-| `oidc.issuerUrl`, `oidc.clientId`, `oidc.clientSecret`, `oidc.callbackUrl`, `oidc.postLogoutRedirectUrl` | OIDC provider settings (scopes `openid profile email`, `nonce` enabled, `skipUserProfile: true`) |
+| `oidc.issuerUrl`, `oidc.clientId`, `oidc.clientSecret`, `oidc.callbackUrl`, `oidc.postLogoutRedirectUrl` | OIDC provider settings (scopes `openid profile email`, `nonce` enabled, `skipUserProfile: true`). Endpoints (`authorization_endpoint`, `token_endpoint`, `end_session_endpoint`) and the exact issuer are loaded from discovery at `<issuerUrl>/.well-known/openid-configuration` on first auth request and cached, so Zitadel (`/oauth/v2/authorize`, `/oauth/v2/token`, `/oidc/v1/end_session`) and Authentik both work; trailing slash on `issuerUrl` is optional |
 | `backend.url` | Upstream backend base URL (e.g. `http://127.0.0.1:4000`) |
 | `redis.url` | Redis connection URL for session storage (default `redis://127.0.0.1:6379`); `config.test.json` uses DB 1 |
 | `cors.origin`, `staticDir` | CORS origin and Angular build output directory (`public/www`) |
@@ -42,12 +42,12 @@ Terminate TLS at the reverse proxy and forward `X-Forwarded-Proto: https`; set `
 
 ## Auth routes
 
-- `GET /auth/login` — redirects the browser to the IdP authorization endpoint via Passport (`passport-openidconnect`, state + nonce).
+- `GET /auth/login` — loads OIDC discovery metadata if needed, then redirects the browser to the discovered provider `authorization_endpoint` via Passport (`passport-openidconnect`, state + nonce).
 - `GET /auth/callback` — completes Passport OIDC login, then verifies the ID token server-side with `POST ${backend.url}/api/v1/auth/sso/verify` (`Authorization: Bearer <idToken>`):
   - `200` with `data.token`: saves `backendToken` (and cached `backendUser`) in the session and redirects to `/dashboard`.
   - `403` with `error.code === 'USER_NOT_FOUND'`: destroys the session, clears the cookie and redirects to `/access-denied`.
   - Any other failure (including `401`, `5xx`, timeouts, `403 SSO_IDENTITY_CONFLICT`, OIDC errors such as `?error=server_error`): logs concisely, destroys the session, clears the cookie and redirects to `/login?error=sso_failed`. No stack traces or HTML error pages are returned.
-- `GET /auth/logout` — builds the IdP end-session URL with `post_logout_redirect_uri` and `id_token_hint` (from the stored Passport `idToken`), destroys the session, clears the cookie and redirects to the IdP.
+- `GET /auth/logout` — builds the IdP end-session URL from the discovered `end_session_endpoint` with `post_logout_redirect_uri` and `id_token_hint` (from the stored Passport `idToken`), destroys the session, clears the cookie and redirects to the IdP.
 - `GET /auth/user` — thin authenticated session endpoint returning the cached `backendUser` (or `401 AUTH_REQUIRED`); the Angular app uses `/api/v1/users/me` through the proxy.
 - `/auth/*` errors fall through to the final error handler, which redirects to `/login?error=sso_failed`; other unhandled errors return JSON `500 INTERNAL_ERROR`.
 
