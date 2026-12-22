@@ -17,6 +17,7 @@ const SESSION_PREFIX = 'tntt:bff:sess:';
 const EXISTING_EMAIL = 'giao.ly@example.com';
 const UNKNOWN_EMAIL = 'unknown.user@example.com';
 const UNVERIFIED_EMAIL = 'unverified.user@example.com';
+const USERINFO_EMAIL = 'userinfo.user@example.com';
 const TEST_USER = {
   username: 'giao.ly',
   password: 'Password123!',
@@ -24,6 +25,14 @@ const TEST_USER = {
   holyname: 'Maria',
   email: EXISTING_EMAIL,
   phone_number: '0901234567',
+};
+const USERINFO_EMAIL_USER = {
+  username: 'userinfo.user',
+  password: 'Password123!',
+  fullname: 'Userinfo User',
+  holyname: 'Anna',
+  email: USERINFO_EMAIL,
+  phone_number: '0901234569',
 };
 const UNVERIFIED_EMAIL_USER = {
   username: 'unverified.user',
@@ -70,6 +79,11 @@ test.beforeAll(async ({ request }) => {
   const register = await request.post(`${BACKEND_URL}/api/v1/users/register`, { data: TEST_USER });
   expect([201, 409]).toContain(register.status());
 
+  const registerUserInfo = await request.post(`${BACKEND_URL}/api/v1/users/register`, {
+    data: USERINFO_EMAIL_USER,
+  });
+  expect([201, 409]).toContain(registerUserInfo.status());
+
   const registerUnverified = await request.post(`${BACKEND_URL}/api/v1/users/register`, {
     data: UNVERIFIED_EMAIL_USER,
   });
@@ -77,10 +91,10 @@ test.beforeAll(async ({ request }) => {
 
   // Migration 0003: first-time SSO email linking is only allowed for verified
   // accounts. Reset fixtures so every run exercises first-time linking for
-  // giao.ly and rejection for unverified.user.
+  // giao.ly / userinfo.user and rejection for unverified.user.
   await db.query(
-    'UPDATE users SET sso_link_verified = true, sso_subject = NULL WHERE username = $1',
-    [TEST_USER.username],
+    'UPDATE users SET sso_link_verified = true, sso_subject = NULL WHERE username = ANY($1::text[])',
+    [[TEST_USER.username, USERINFO_EMAIL_USER.username]],
   );
   await db.query(
     'UPDATE users SET sso_link_verified = false, sso_subject = NULL WHERE username = $1',
@@ -168,6 +182,19 @@ test('SSO login for an existing user reaches /dashboard, stores session in Redis
   expect(me.body.success).toBe(true);
   expect(me.body.data.email).toBe(EXISTING_EMAIL);
   expect(me.body.data.fullname).toBe('Maria Giao Ly');
+});
+
+test('SSO login for an ID token without email claims falls back to userinfo and links the account', async ({ page }) => {
+  await loginThroughIdp(page, USERINFO_EMAIL);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.locator('.layout-topbar-username')).toHaveText('Userinfo User');
+
+  const result = await db.query(
+    'SELECT sso_subject FROM users WHERE username = $1',
+    [USERINFO_EMAIL_USER.username],
+  );
+  expect(result.rows).toHaveLength(1);
+  expect(result.rows[0].sso_subject).toBe(`mock-idp|${USERINFO_EMAIL}`);
 });
 
 test('SSO login for an unknown user goes to /access-denied and grants no session', async ({ page, context }) => {

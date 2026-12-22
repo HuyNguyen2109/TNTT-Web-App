@@ -33,18 +33,23 @@ module.exports = (passport, metadata) => {
       strategyOptions,
       // Arity 8 → passport-openidconnect passes
       // (issuer, profile, context, idToken, accessToken, refreshToken, params, done).
-      (_issuer, _profile, _context, idToken, _accessToken, _refreshToken, _params, done) => {
+      (_issuer, _profile, _context, idToken, accessToken, _refreshToken, _params, done) => {
         if (!idToken) {
           return done(null, false, { message: 'Missing ID token' });
         }
 
-        // Keep the session payload minimal: only the ID token is needed for
-        // backend verification during the callback and logout's id_token_hint.
-        return done(null, { idToken });
+        // The ID token is verified by the backend. The access token is passed
+        // along for the callback only so the backend can call the discovered
+        // userinfo endpoint when the ID token omits profile claims (Zitadel's
+        // default when "User Info inside ID Token" is disabled).
+        return done(null, { idToken, accessToken });
       },
     ),
   );
 
+  // Persist only the ID token (needed for backend verification during the
+  // callback and for logout's id_token_hint); never store the access token in
+  // the session.
   passport.serializeUser((user, done) => done(null, { idToken: user.idToken }));
   passport.deserializeUser((user, done) => done(null, user));
 };

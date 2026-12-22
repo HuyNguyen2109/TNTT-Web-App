@@ -223,7 +223,16 @@ const server = http.createServer(async (req, res) => {
         name: localPart,
         ...(record.nonce ? { nonce: record.nonce } : {}),
       };
-      const idToken = signJwt(claims);
+      // Emails starting with "userinfo." simulate providers (Zitadel default)
+      // that omit profile/email claims from the ID token; backend must fetch
+      // them from the discovered userinfo endpoint with the access token.
+      const idTokenClaims = localPart.startsWith('userinfo.')
+        ? (() => {
+            const { email: _email, email_verified: _emailVerified, ...rest } = claims;
+            return rest;
+          })()
+        : claims;
+      const idToken = signJwt(idTokenClaims);
       const accessToken = crypto.randomBytes(24).toString('base64url');
       const refreshToken = crypto.randomBytes(24).toString('base64url');
       accessTokens.set(accessToken, { claims, expiresAt: Date.now() + TOKEN_TTL_SECONDS * 1000 });

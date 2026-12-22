@@ -47,7 +47,7 @@ Terminate TLS at the reverse proxy and forward `X-Forwarded-Proto: https`; set `
 ## Auth routes
 
 - `GET /auth/login` — loads OIDC discovery metadata if needed, then redirects the browser to the discovered provider `authorization_endpoint` via Passport (`passport-openidconnect`, state + nonce).
-- `GET /auth/callback` — completes Passport OIDC login, then verifies the ID token server-side with `POST ${backend.url}/api/v1/auth/sso/verify` (`Authorization: Bearer <idToken>`):
+- `GET /auth/callback` — completes Passport OIDC login, then verifies the ID token server-side with `POST ${backend.url}/api/v1/auth/sso/verify` (`Authorization: Bearer <idToken>` plus `X-OIDC-Access-Token: <accessToken>`, used only for the backend's discovered userinfo fallback when the ID token omits email/email_verified; access token is not persisted in the session):
   - `200` with `data.token`: saves `backendToken` (and cached `backendUser`) in the session and redirects to `/dashboard`.
   - `403` with `error.code === 'USER_NOT_FOUND'`: destroys the session, clears the cookie and redirects to `/access-denied`.
   - Any other failure (including `401`, `5xx`, timeouts, `403 SSO_IDENTITY_CONFLICT`, OIDC errors such as `?error=server_error`): logs concisely, destroys the session, clears the cookie and redirects to `/login?error=sso_failed`. No stack traces or HTML error pages are returned.

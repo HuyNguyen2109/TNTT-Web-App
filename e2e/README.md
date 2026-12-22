@@ -4,7 +4,8 @@ Full functional test for the SSO login flow:
 
 ```
 Browser -> Angular /login -> BFF /auth/login -> Mock IdP -> BFF /auth/callback
-       -> backend POST /api/v1/auth/sso/verify (ID token via JWKS)
+       -> backend POST /api/v1/auth/sso/verify (ID token via JWKS; optional
+          X-OIDC-Access-Token -> discovered userinfo when ID token has no email)
        -> existing user: /dashboard (BFF session in Redis, backend JWT attached
           to proxied /api/* requests)
        -> unknown user: /access-denied
@@ -34,6 +35,10 @@ Browser -> Angular /login -> BFF /auth/login -> Mock IdP -> BFF /auth/callback
   - `giao.ly` / `giao.ly@example.com` (`Maria Giao Ly`) →
     `sso_link_verified = true`, `sso_subject = NULL` (exercises first-time
     verified-email linking on every run).
+  - `userinfo.user` / `userinfo.user@example.com` (`Userinfo User`) →
+    `sso_link_verified = true`, `sso_subject = NULL` (mock IdP omits email
+    claims from this ID token so login exercises the access-token/userinfo
+    fallback).
   - `unverified.user` / `unverified.user@example.com` (`Unverified User`) →
     `sso_link_verified = false`, `sso_subject = NULL` (must be rejected with
     no link created).
@@ -67,6 +72,9 @@ Coverage includes:
 - existing-user login → `/dashboard`: header shows avatar, `Maria Giao Ly`,
   logout button and no login button; Redis session, cookie flags
   (`HttpOnly`, `SameSite=Lax`, `Path=/`) and proxy Authorization injection;
+- ID-token-without-email login (`userinfo.user`) → backend calls discovered
+  userinfo with `X-OIDC-Access-Token`, links/binds the account and reaches
+  `/dashboard`;
 - unknown-user login → `/access-denied` with header login button and no session
   granted;
 - unverified-email-user login → `/access-denied` with no session cookie, `/api/v1/users/me` 401,

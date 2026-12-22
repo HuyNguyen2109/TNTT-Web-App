@@ -193,19 +193,24 @@ const destroySessionAndRedirect = (req, res, redirectTo) => {
   });
 };
 
-const verifySsoToken = async (idToken) => {
+const verifySsoToken = async (idToken, accessToken) => {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10000);
+
+  const headers = {
+    Authorization: `Bearer ${idToken}`,
+    Accept: 'application/json',
+  };
+  if (accessToken) {
+    headers['X-OIDC-Access-Token'] = accessToken;
+  }
 
   try {
     const response = await fetch(
       `${config.backend.url.replace(/\/$/, '')}/api/v1/auth/sso/verify`,
       {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${idToken}`,
-          Accept: 'application/json',
-        },
+        headers,
         signal: controller.signal,
       },
     );
@@ -239,7 +244,7 @@ async function completeSsoLogin(req, res, user) {
 
   let result;
   try {
-    result = await verifySsoToken(idToken);
+    result = await verifySsoToken(idToken, user && user.accessToken);
   } catch (err) {
     const reason = err && err.name === 'AbortError' ? 'timeout' : (err && err.message) || 'network error';
     console.error('[BFF] SSO verify request failed:', reason);
