@@ -57,3 +57,14 @@ server/public/www/
 /test-results/
 /playwright-report/
 /blob-report/
+
+# Certificates and private keys are sensitive — never commit them
+*.crt
+*.cer
+*.der
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+certs/
