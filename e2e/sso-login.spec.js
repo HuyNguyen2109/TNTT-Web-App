@@ -53,6 +53,7 @@ const UNVERIFIED_EMAIL_USER = {
 };
 
 let redis;
+let cacheRedis;
 let db;
 
 async function sessionKeys() {
@@ -81,6 +82,11 @@ test.beforeAll(async ({ request }) => {
   redis = createClient({ url: 'redis://127.0.0.1:6379/1' });
   await redis.connect();
   await clearTestSessions();
+
+  // Backend user profile cache lives in Redis DB 0; clear it after direct DB
+  // fixture resets so a cache entry from a previous E2E run cannot mask them.
+  cacheRedis = createClient({ url: 'redis://127.0.0.1:6379/0' });
+  await cacheRedis.connect();
 
   db = new Client({ connectionString: DATABASE_URL });
   await db.connect();
@@ -119,6 +125,11 @@ test.beforeAll(async ({ request }) => {
     [UNVERIFIED_EMAIL_USER.username],
   );
 
+  const cacheKeys = await cacheRedis.keys('tntt:user:*');
+  if (cacheKeys.length > 0) {
+    await cacheRedis.del(cacheKeys);
+  }
+
   const login = await request.post(`${BACKEND_URL}/api/v1/users/login`, {
     data: { username: TEST_USER.username, password: TEST_USER.password },
   });
@@ -134,6 +145,7 @@ test.afterAll(async () => {
     await clearTestSessions();
     await redis.quit();
   }
+  if (cacheRedis) await cacheRedis.quit();
   if (db) await db.end();
 });
 
