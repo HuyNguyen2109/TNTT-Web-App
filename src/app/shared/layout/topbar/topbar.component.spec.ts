@@ -40,7 +40,7 @@ function createFakeAuth(initialUser: User | null) {
 }
 
 describe('TopbarComponent', () => {
-  async function setup(user: User | null, showMenu = true) {
+  async function setup(user: User | null) {
     const fakeAuth = createFakeAuth(user);
 
     await TestBed.configureTestingModule({
@@ -55,16 +55,29 @@ describe('TopbarComponent', () => {
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('vi', {
       AUTH: { LOGIN_BUTTON: 'Đăng nhập', USER_PLACEHOLDER: 'Người dùng' },
-      NAV: { LOGOUT: 'Đăng xuất', MENU: 'Mở menu' },
+      NAV: {
+        LOGOUT: 'Đăng xuất',
+        MENU: 'Mở menu',
+        USER_MENU: 'Menu tài khoản',
+        NOTIFICATIONS: 'Thông báo',
+        NOTIFICATIONS_EMPTY: 'Chưa có thông báo mới',
+      },
     });
     translate.use('vi');
 
     const fixture = TestBed.createComponent(TopbarComponent);
-    if (!showMenu) fixture.componentRef.setInput('showMenu', false);
     fixture.detectChanges();
 
     return { fixture, fakeAuth };
   }
+
+  afterEach(() => {
+    document
+      .querySelectorAll(
+        '.layout-topbar-user-menu, .layout-topbar-notifications-panel, .p-popover, .p-menu-overlay',
+      )
+      .forEach(node => node.remove());
+  });
 
   it('shows only a Login button when signed out and navigates to /login on click', async () => {
     const { fixture } = await setup(null);
@@ -83,37 +96,59 @@ describe('TopbarComponent', () => {
     expect(fixture.nativeElement.querySelector('.p-avatar')).toBeNull();
     expect(fixture.nativeElement.querySelector('.pi-sign-out')).toBeNull();
     expect(fixture.nativeElement.querySelector('.layout-menu-button')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.layout-topbar-logo')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.pi-bell')).toBeNull();
 
     loginButton?.click();
 
     expect(navigateSpy).toHaveBeenCalledWith(['/login']);
   });
 
-  it('shows avatar, display name and Logout instead of Login when signed in', async () => {
+  it('renders no hamburger, logo or standalone logout button when signed in', async () => {
     const { fixture } = await setup(baseUser);
 
     expect(fixture.nativeElement.querySelector('button.layout-topbar-login')).toBeNull();
-    const menuButton = fixture.nativeElement.querySelector(
-      'button.layout-menu-button',
-    ) as HTMLButtonElement | null;
-    expect(menuButton).not.toBeNull();
-    expect(menuButton?.getAttribute('aria-label')).toBe('Mở menu');
+    expect(fixture.nativeElement.querySelector('.layout-menu-button')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.pi-bars')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.layout-topbar-logo')).toBeNull();
 
-    const avatar = fixture.nativeElement.querySelector('.p-avatar') as HTMLElement | null;
+    const headerText = fixture.nativeElement.querySelector('.layout-topbar')?.textContent ?? '';
+    expect(headerText).not.toContain('Xứ Đoàn');
+
+    // Logout only lives inside the popup user menu, not as a standalone button.
+    const visibleSignOutIcons = Array.from(
+      fixture.nativeElement.querySelectorAll('button i.pi-sign-out'),
+    );
+    expect(visibleSignOutIcons).toHaveLength(0);
+  });
+
+  it('shows the notification button and user menu trigger when signed in', async () => {
+    const { fixture } = await setup(baseUser);
+
+    const notificationButton = fixture.nativeElement.querySelector(
+      'button.layout-topbar-notification',
+    ) as HTMLButtonElement | null;
+    expect(notificationButton).not.toBeNull();
+    expect(notificationButton?.getAttribute('aria-label')).toBe('Thông báo');
+    expect(notificationButton?.querySelector('i.pi-bell')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+
+    const trigger = fixture.nativeElement.querySelector(
+      'button.layout-topbar-user',
+    ) as HTMLButtonElement | null;
+    expect(trigger).not.toBeNull();
+    expect(trigger?.getAttribute('aria-haspopup')).toBe('menu');
+    expect(trigger?.getAttribute('aria-expanded')).toBe('false');
+    expect(trigger?.getAttribute('aria-label')).toBe('Menu tài khoản');
+
+    const avatar = trigger?.querySelector('.p-avatar') as HTMLElement | null;
     expect(avatar).not.toBeNull();
     expect(avatar?.querySelector('.p-avatar-label')?.textContent?.trim()).toBe('ML');
 
-    const username = fixture.nativeElement.querySelector(
-      '.layout-topbar-username',
-    ) as HTMLElement | null;
+    const username = trigger?.querySelector('.layout-topbar-username') as HTMLElement | null;
     expect(username?.textContent?.trim()).toBe('Maria Giao Ly');
-
-    const logoutButton = fixture.nativeElement.querySelector(
-      'button .pi-sign-out',
-    )?.closest('button') as HTMLButtonElement | null;
-    expect(logoutButton).not.toBeNull();
-    expect(logoutButton?.getAttribute('aria-label')).toBe('Đăng xuất');
-    expect(logoutButton?.textContent).toContain('Đăng xuất');
+    expect(trigger?.querySelector('.pi-chevron-down')).not.toBeNull();
   });
 
   it('uses the placeholder name when the signed-in user has no display name', async () => {
@@ -126,20 +161,46 @@ describe('TopbarComponent', () => {
     expect(fixture.nativeElement.querySelector('.p-avatar-label')?.textContent?.trim()).toBe('U');
   });
 
-  it('calls auth.logout() when the Logout button is clicked', async () => {
-    const { fixture, fakeAuth } = await setup(baseUser);
+  it('opens an accessible notifications panel when the bell is clicked', async () => {
+    const { fixture } = await setup(baseUser);
 
-    const logoutButton = fixture.nativeElement.querySelector(
-      'button .pi-sign-out',
-    )?.closest('button') as HTMLButtonElement | null;
-    logoutButton?.click();
+    const notificationButton = fixture.nativeElement.querySelector(
+      'button.layout-topbar-notification',
+    ) as HTMLButtonElement;
 
-    expect(fakeAuth.logout).toHaveBeenCalledTimes(1);
+    notificationButton.click();
+    fixture.detectChanges();
+
+    const panel = document.querySelector(
+      '.layout-topbar-notifications-panel',
+    ) as HTMLElement | null;
+    expect(panel).not.toBeNull();
+    expect(panel?.getAttribute('aria-label')).toBe('Thông báo');
+    expect(panel?.textContent).toContain('Thông báo');
+    expect(panel?.textContent).toContain('Chưa có thông báo mới');
   });
 
-  it('hides the hamburger on public pages even when signed in', async () => {
-    const { fixture } = await setup(baseUser, false);
+  it('opens the user menu with a single Logout action and calls auth.logout()', async () => {
+    const { fixture, fakeAuth } = await setup(baseUser);
 
-    expect(fixture.nativeElement.querySelector('.layout-menu-button')).toBeNull();
+    const trigger = fixture.nativeElement.querySelector(
+      'button.layout-topbar-user',
+    ) as HTMLButtonElement;
+
+    trigger.click();
+    fixture.detectChanges();
+
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+
+    const menu = document.querySelector('.layout-topbar-user-menu');
+    expect(menu).not.toBeNull();
+    const items = Array.from(menu!.querySelectorAll('[role="menuitem"]')) as HTMLElement[];
+    expect(items).toHaveLength(1);
+    expect(items[0].textContent).toContain('Đăng xuất');
+    expect(items[0].querySelector('.pi-sign-out')).not.toBeNull();
+
+    (items[0].querySelector('.p-menu-item-content') as HTMLElement).click();
+
+    expect(fakeAuth.logout).toHaveBeenCalledTimes(1);
   });
 });

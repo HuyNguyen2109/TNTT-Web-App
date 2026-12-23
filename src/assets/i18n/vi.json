@@ -12,7 +12,9 @@
     "BRAND": "Xứ Đoàn",
     "FEEDBACK": "Góp ý",
     "FEEDBACK_TOAST": "Tính năng góp ý đang được phát triển",
-    "USER_MENU": "Menu tài khoản"
+    "USER_MENU": "Menu tài khoản",
+    "NOTIFICATIONS": "Thông báo",
+    "NOTIFICATIONS_EMPTY": "Chưa có thông báo mới"
   },
   "COMMON": {
     "SAVE": "Lưu",

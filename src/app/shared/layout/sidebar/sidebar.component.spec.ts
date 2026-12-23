@@ -49,9 +49,6 @@ function createFakeAuth(initialUser: User | null = baseUser) {
   imports: [SidebarComponent, NgClass],
   template: `
     <div class="layout-wrapper" [ngClass]="layoutService.containerClass()">
-      <div class="layout-topbar">
-        <button type="button" class="layout-menu-button" (click)="layoutService.onMenuToggle()">menu</button>
-      </div>
       <app-sidebar />
       <div class="outside">outside</div>
     </div>
@@ -114,35 +111,62 @@ describe('SidebarComponent', () => {
     document.querySelectorAll('.layout-sidebar-user-menu').forEach(node => node.remove());
   });
 
-  it('opens the mobile menu when the topbar menu button is clicked', () => {
+  it('shows a compact rail on mobile and expands the drawer from the in-sidebar toggle', () => {
     const fixture = createFixture();
-    const button = fixture.nativeElement.querySelector('.layout-menu-button') as HTMLButtonElement;
-
-    button.click();
-
-    expect(layoutService.mobileMenuActive()).toBe(true);
-  });
-
-  it('closes the mobile menu when clicking outside the sidebar', () => {
-    const fixture = createFixture();
-    const button = fixture.nativeElement.querySelector('.layout-menu-button') as HTMLButtonElement;
-    const outside = fixture.nativeElement.querySelector('.outside') as HTMLElement;
-
-    button.click();
-    outside.click();
+    const wrapper = fixture.nativeElement.querySelector('.layout-wrapper') as HTMLElement;
+    const sidebar = fixture.nativeElement.querySelector('.layout-sidebar') as HTMLElement;
+    const toggle = fixture.nativeElement.querySelector('.layout-sidebar-toggle') as HTMLButtonElement;
 
     expect(layoutService.mobileMenuActive()).toBe(false);
+    expect(layoutService.staticMenuDesktopInactive()).toBe(false);
+    expect(sidebar.classList.contains('layout-sidebar-collapsed')).toBe(true);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.getAttribute('aria-label')).toBe('Mở rộng thanh điều hướng');
+    expect(toggle.querySelector('i')?.classList.contains('pi-angle-right')).toBe(true);
+
+    toggle.click();
+    fixture.detectChanges();
+
+    expect(layoutService.mobileMenuActive()).toBe(true);
+    expect(layoutService.staticMenuDesktopInactive()).toBe(false);
+    expect(wrapper.classList.contains('layout-mobile-active')).toBe(true);
+    expect(sidebar.classList.contains('layout-sidebar-collapsed')).toBe(false);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(toggle.getAttribute('aria-label')).toBe('Thu gọn thanh điều hướng');
+    expect(toggle.querySelector('i')?.classList.contains('pi-angle-left')).toBe(true);
+  });
+
+  it('closes the mobile drawer when clicking outside the sidebar', () => {
+    const fixture = createFixture();
+    const wrapper = fixture.nativeElement.querySelector('.layout-wrapper') as HTMLElement;
+    const toggle = fixture.nativeElement.querySelector('.layout-sidebar-toggle') as HTMLButtonElement;
+    const outside = fixture.nativeElement.querySelector('.outside') as HTMLElement;
+
+    toggle.click();
+    fixture.detectChanges();
+    expect(layoutService.mobileMenuActive()).toBe(true);
+
+    outside.click();
+    fixture.detectChanges();
+
+    expect(layoutService.mobileMenuActive()).toBe(false);
+    expect(wrapper.classList.contains('layout-mobile-active')).toBe(false);
   });
 
   it('toggles the static menu on desktop without affecting the mobile menu', () => {
     setViewportWidth(1280);
     const fixture = createFixture();
-    const button = fixture.nativeElement.querySelector('.layout-menu-button') as HTMLButtonElement;
+    const wrapper = fixture.nativeElement.querySelector('.layout-wrapper') as HTMLElement;
+    const sidebar = fixture.nativeElement.querySelector('.layout-sidebar') as HTMLElement;
+    const toggle = fixture.nativeElement.querySelector('.layout-sidebar-toggle') as HTMLButtonElement;
 
-    button.click();
+    toggle.click();
+    fixture.detectChanges();
 
     expect(layoutService.staticMenuDesktopInactive()).toBe(true);
     expect(layoutService.mobileMenuActive()).toBe(false);
+    expect(wrapper.classList.contains('layout-static-inactive')).toBe(true);
+    expect(sidebar.classList.contains('layout-sidebar-collapsed')).toBe(true);
   });
 
   it('collapses the desktop sidebar into a rail and expands it from the in-sidebar toggle', () => {
@@ -183,10 +207,9 @@ describe('SidebarComponent', () => {
 
   it('closes the mobile drawer from the in-sidebar toggle', () => {
     const fixture = createFixture();
-    const topbarButton = fixture.nativeElement.querySelector('.layout-menu-button') as HTMLButtonElement;
     const toggle = fixture.nativeElement.querySelector('.layout-sidebar-toggle') as HTMLButtonElement;
 
-    topbarButton.click();
+    toggle.click();
     fixture.detectChanges();
     expect(layoutService.mobileMenuActive()).toBe(true);
 

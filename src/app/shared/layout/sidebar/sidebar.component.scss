@@ -263,16 +263,12 @@
   transition: transform var(--element-transition-duration, 0.2s) ease;
 }
 
-/* Desktop collapsed rail: keep the sidebar visible, hide labels cleanly */
-@media screen and (min-width: 992px) {
-  :host-context(.layout-static-inactive) .layout-sidebar,
-  .layout-sidebar.layout-sidebar-collapsed {
-    width: var(--sidebar-width-collapsed);
-    padding: 0.9rem 0.55rem;
-  }
+/* Collapsed icon rail: desktop collapse and mobile inactive state */
+.layout-sidebar.layout-sidebar-collapsed {
+  width: var(--sidebar-width-collapsed);
+  padding: 0.9rem 0.55rem;
 
-  :host-context(.layout-static-inactive) .layout-sidebar-header,
-  .layout-sidebar.layout-sidebar-collapsed .layout-sidebar-header {
+  .layout-sidebar-header {
     flex-direction: column;
     justify-content: center;
     gap: 0.4rem;
@@ -280,15 +276,13 @@
     padding-right: 0;
   }
 
-  :host-context(.layout-static-inactive) .layout-sidebar-brand,
-  .layout-sidebar.layout-sidebar-collapsed .layout-sidebar-brand {
+  .layout-sidebar-brand {
     justify-content: center;
     gap: 0;
     padding: 0;
   }
 
-  :host-context(.layout-static-inactive) .layout-menuitem-link,
-  .layout-sidebar.layout-sidebar-collapsed .layout-menuitem-link {
+  .layout-menuitem-link {
     justify-content: center;
     gap: 0;
     width: 2.9rem;
@@ -299,32 +293,26 @@
     border-radius: 50%;
   }
 
-  :host-context(.layout-static-inactive) .layout-menuitem-text,
-  .layout-sidebar.layout-sidebar-collapsed .layout-menuitem-text {
+  .layout-menuitem-text {
     display: none;
   }
 
-  :host-context(.layout-static-inactive) .layout-menuitem-icon,
-  .layout-sidebar.layout-sidebar-collapsed .layout-menuitem-icon {
+  .layout-menuitem-icon {
     width: auto;
     font-size: 1.1rem;
   }
 
-  :host-context(.layout-static-inactive) .layout-sidebar-user-chevron,
-  .layout-sidebar.layout-sidebar-collapsed .layout-sidebar-user-chevron {
+  .layout-sidebar-user-chevron {
     display: none;
   }
 }
 
-/* Mobile: off-screen floating drawer, slides in when active */
+/* Mobile / small screens: the floating sidebar stays reachable as a compact
+ * rail; its toggle expands it into an overlay drawer above the mask. */
 @media screen and (max-width: 991px) {
   .layout-sidebar {
-    transform: translateX(calc(-100% - 1.5rem));
+    max-width: calc(100vw - (2 * var(--sidebar-margin)));
   }
-}
-
-:host-context(.layout-mobile-active) .layout-sidebar {
-  transform: translateX(0);
 }
 
 /* Overlay mode: hidden by default on desktop too, slides in as a drawer */

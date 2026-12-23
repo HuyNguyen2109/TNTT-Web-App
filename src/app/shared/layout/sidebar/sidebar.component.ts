@@ -59,6 +59,11 @@ export class SidebarComponent implements OnInit, OnDestroy {
   private readonly translate = inject(TranslateService);
   private readonly el = inject(ElementRef);
 
+  private readonly viewportWidth = signal(
+    typeof window === 'undefined' ? 1280 : window.innerWidth,
+  );
+  private readonly onResize = () => this.viewportWidth.set(window.innerWidth);
+
   readonly navItems: NavItem[] = [
     { label: 'Thông tin chung', icon: 'pi pi-home',      routerLink: '/dashboard', resource: 'dashboard' },
     { label: 'Thiếu Nhi',      icon: 'pi pi-users',     routerLink: '/children',  resource: 'children'  },
@@ -73,12 +78,21 @@ export class SidebarComponent implements OnInit, OnDestroy {
     this.navItems.filter(item => this.permissions.can(item.resource, 'view')),
   );
 
-  protected readonly isCollapsed = computed(() =>
-    this.layoutService.menuMode() === 'static'
-    && this.layoutService.staticMenuDesktopInactive()
-    && !this.layoutService.mobileMenuActive()
-    && !this.layoutService.overlayMenuActive(),
-  );
+  /* Collapsed on desktop = user toggled rail; on mobile = compact rail until
+   * the drawer overlay is opened. */
+  protected readonly isCollapsed = computed(() => {
+    const layout = this.layoutService;
+    if (layout.menuMode() === 'overlay') {
+      return !layout.overlayMenuActive();
+    }
+    if (layout.mobileMenuActive()) {
+      return false;
+    }
+    if (this.viewportWidth() <= 991) {
+      return true;
+    }
+    return layout.staticMenuDesktopInactive();
+  });
 
   protected readonly toggleLabel = computed(() =>
     this.isCollapsed() ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng',
@@ -118,9 +132,13 @@ export class SidebarComponent implements OnInit, OnDestroy {
   private outsideClickListener?: (e: Event) => void;
 
   ngOnInit(): void {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('resize', this.onResize);
+    }
+
     this.outsideClickListener = (event: Event) => {
       const target = event.target;
-      if (target instanceof Element && target.closest('.layout-menu-button')) {
+      if (target instanceof Element && target.closest('.layout-sidebar-toggle')) {
         return;
       }
       if (!this.el.nativeElement.contains(target)) {
@@ -131,6 +149,9 @@ export class SidebarComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('resize', this.onResize);
+    }
     if (this.outsideClickListener) {
       document.removeEventListener('click', this.outsideClickListener);
     }

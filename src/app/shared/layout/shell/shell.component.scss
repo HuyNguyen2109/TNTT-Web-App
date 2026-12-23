@@ -9,16 +9,29 @@
 .layout-wrapper {
   min-height: 100vh;
   position: relative;
+  --layout-current-sidebar-offset: 0px;
+}
+
+/* Desktop static mode: header and content both start right of the sidebar.
+ * Collapsed static mode reserves the compact rail width instead. */
+.layout-wrapper.layout-static {
+  --layout-current-sidebar-offset: var(--layout-sidebar-offset, calc(17.5rem + 0.75rem));
+}
+
+.layout-wrapper.layout-static.layout-static-inactive {
+  --layout-current-sidebar-offset: var(--layout-sidebar-offset-collapsed, calc(5rem + 0.75rem));
 }
 
 /* ===================================================
- * Main container — pushed right by sidebar in static mode
+ * Main container — aligned with header, below topbar
  * =================================================== */
 .layout-main-container {
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
   min-height: 100vh;
-  padding: 6rem 2rem 2rem 2rem;
+  margin-left: var(--layout-current-sidebar-offset, 0px);
+  padding: 5rem 2rem 2rem 2rem;
   transition: margin-left var(--layout-section-transition-duration, 0.3s) ease;
 }
 
@@ -26,28 +39,14 @@
   flex: 1 1 auto;
 }
 
-/* Static mode: floating sidebar visible → push content past expanded sidebar */
-.layout-wrapper.layout-static .layout-main-container {
-  margin-left: var(--layout-sidebar-offset, calc(17.5rem + 0.75rem));
-}
-
-/* Static mode collapsed: sidebar becomes a slim rail → reserve rail width */
-.layout-wrapper.layout-static.layout-static-inactive .layout-main-container {
-  margin-left: var(--layout-sidebar-offset-collapsed, calc(5rem + 0.75rem));
-  padding-left: 2rem;
-}
-
-/* Overlay mode: sidebar slides over content, no margin shift */
-.layout-wrapper.layout-overlay .layout-main-container {
-  margin-left: 0;
-  padding-left: 2rem;
-}
-
-/* Mobile (≤991px): always no margin */
+/* Mobile (≤991px): sidebar stays as a compact rail and expands over content */
 @media screen and (max-width: 991px) {
-  .layout-wrapper .layout-main-container {
-    margin-left: 0 !important;
-    padding-left: 2rem;
+  .layout-wrapper {
+    --layout-current-sidebar-offset: var(--layout-sidebar-offset-collapsed, calc(5rem + 0.75rem));
+  }
+
+  .layout-main-container {
+    padding: 4.75rem 1.25rem 1.5rem 1.25rem;
   }
 }
 
