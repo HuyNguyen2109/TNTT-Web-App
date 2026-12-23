@@ -1,4 +1,5 @@
 import { Component, inject } from '@angular/core';
+import { NgClass } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { SidebarComponent } from './sidebar.component';
@@ -8,13 +9,15 @@ import { AppResource } from '../../../core/rbac/role-matrix';
 
 @Component({
   standalone: true,
-  imports: [SidebarComponent],
+  imports: [SidebarComponent, NgClass],
   template: `
-    <div class="layout-topbar">
-      <button type="button" class="layout-menu-button" (click)="layoutService.onMenuToggle()">menu</button>
+    <div class="layout-wrapper" [ngClass]="layoutService.containerClass()">
+      <div class="layout-topbar">
+        <button type="button" class="layout-menu-button" (click)="layoutService.onMenuToggle()">menu</button>
+      </div>
+      <app-sidebar />
+      <div class="outside">outside</div>
     </div>
-    <app-sidebar />
-    <div class="outside">outside</div>
   `,
 })
 class SidebarHostComponent {
@@ -84,6 +87,56 @@ describe('SidebarComponent', () => {
     expect(layoutService.mobileMenuActive()).toBe(false);
   });
 
+  it('collapses the desktop sidebar into a rail and expands it from the in-sidebar toggle', () => {
+    setViewportWidth(1280);
+    const fixture = createFixture();
+    const wrapper = fixture.nativeElement.querySelector('.layout-wrapper') as HTMLElement;
+    const sidebar = fixture.nativeElement.querySelector('.layout-sidebar') as HTMLElement;
+    const toggle = fixture.nativeElement.querySelector('.layout-sidebar-toggle') as HTMLButtonElement;
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(toggle.getAttribute('aria-label')).toBe('Thu gọn thanh điều hướng');
+    expect(wrapper.classList.contains('layout-static')).toBe(true);
+    expect(wrapper.classList.contains('layout-static-inactive')).toBe(false);
+    expect(sidebar.classList.contains('layout-sidebar-collapsed')).toBe(false);
+
+    toggle.click();
+    fixture.detectChanges();
+
+    expect(layoutService.staticMenuDesktopInactive()).toBe(true);
+    expect(layoutService.mobileMenuActive()).toBe(false);
+    expect(wrapper.classList.contains('layout-static')).toBe(true);
+    expect(wrapper.classList.contains('layout-static-inactive')).toBe(true);
+    expect(sidebar.classList.contains('layout-sidebar-collapsed')).toBe(true);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.getAttribute('aria-label')).toBe('Mở rộng thanh điều hướng');
+    expect(toggle.querySelector('i')?.classList.contains('pi-angle-right')).toBe(true);
+
+    toggle.click();
+    fixture.detectChanges();
+
+    expect(layoutService.staticMenuDesktopInactive()).toBe(false);
+    expect(wrapper.classList.contains('layout-static-inactive')).toBe(false);
+    expect(sidebar.classList.contains('layout-sidebar-collapsed')).toBe(false);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(toggle.getAttribute('aria-label')).toBe('Thu gọn thanh điều hướng');
+    expect(toggle.querySelector('i')?.classList.contains('pi-angle-left')).toBe(true);
+  });
+
+  it('closes the mobile drawer from the in-sidebar toggle', () => {
+    const fixture = createFixture();
+    const topbarButton = fixture.nativeElement.querySelector('.layout-menu-button') as HTMLButtonElement;
+    const toggle = fixture.nativeElement.querySelector('.layout-sidebar-toggle') as HTMLButtonElement;
+
+    topbarButton.click();
+    fixture.detectChanges();
+    expect(layoutService.mobileMenuActive()).toBe(true);
+
+    toggle.click();
+    fixture.detectChanges();
+    expect(layoutService.mobileMenuActive()).toBe(false);
+  });
+
   it('renders only navigation items the current role can view', () => {
     can.mockImplementation((resource: AppResource) => resource !== 'events');
 
@@ -97,6 +150,7 @@ describe('SidebarComponent', () => {
     expect(hrefs).toContain('/dashboard');
     expect(hrefs).toContain('/documents');
     expect(hrefs).not.toContain('/events');
+    expect(links.every(link => Boolean(link.getAttribute('aria-label')))).toBe(true);
     expect(can).toHaveBeenCalledWith('events', 'view');
     expect(can).toHaveBeenCalledWith('documents', 'view');
   });

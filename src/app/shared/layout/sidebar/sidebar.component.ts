@@ -2,6 +2,7 @@ import { Component, inject, ElementRef, OnInit, OnDestroy, computed } from '@ang
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { RippleModule } from 'primeng/ripple';
+import { TooltipModule } from 'primeng/tooltip';
 import { LayoutService } from '../layout.service';
 import { PermissionsService } from '../../../core/services/permissions.service';
 import { AppResource } from '../../../core/rbac/role-matrix';
@@ -16,7 +17,7 @@ interface NavItem {
 @Component({
   standalone: true,
   selector: 'app-sidebar',
-  imports: [RouterLink, RouterLinkActive, CommonModule, RippleModule],
+  imports: [RouterLink, RouterLinkActive, CommonModule, RippleModule, TooltipModule],
   templateUrl: './sidebar.component.html',
   styleUrl: './sidebar.component.scss',
 })
@@ -39,6 +40,17 @@ export class SidebarComponent implements OnInit, OnDestroy {
     this.navItems.filter(item => this.permissions.can(item.resource, 'view')),
   );
 
+  protected readonly isCollapsed = computed(() =>
+    this.layoutService.menuMode() === 'static'
+    && this.layoutService.staticMenuDesktopInactive()
+    && !this.layoutService.mobileMenuActive()
+    && !this.layoutService.overlayMenuActive(),
+  );
+
+  protected readonly toggleLabel = computed(() =>
+    this.isCollapsed() ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng',
+  );
+
   private outsideClickListener?: (e: Event) => void;
 
   ngOnInit(): void {
@@ -58,5 +70,9 @@ export class SidebarComponent implements OnInit, OnDestroy {
     if (this.outsideClickListener) {
       document.removeEventListener('click', this.outsideClickListener);
     }
+  }
+
+  protected toggleSidebar(): void {
+    this.layoutService.onMenuToggle();
   }
 }

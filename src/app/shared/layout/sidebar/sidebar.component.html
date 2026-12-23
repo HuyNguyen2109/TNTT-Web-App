@@ -1,18 +1,43 @@
-<div class="layout-sidebar">
-  <nav class="layout-menu">
-    @for (item of visibleNavItems(); track item.routerLink) {
-      <li class="layout-menuitem">
-        <a
-          [routerLink]="item.routerLink"
-          routerLinkActive="active-route"
-          [routerLinkActiveOptions]="{ exact: false }"
-          pRipple
-          class="layout-menuitem-link"
-        >
-          <i [class]="item.icon + ' layout-menuitem-icon'"></i>
-          <span class="layout-menuitem-text">{{ item.label }}</span>
-        </a>
-      </li>
-    }
+<div class="layout-sidebar" [class.layout-sidebar-collapsed]="isCollapsed()">
+  <div class="layout-sidebar-header">
+    <button
+      type="button"
+      class="layout-sidebar-toggle"
+      (click)="toggleSidebar()"
+      [attr.aria-label]="toggleLabel()"
+      [attr.aria-expanded]="!isCollapsed()"
+      aria-controls="layout-menu"
+      [pTooltip]="toggleLabel()"
+      tooltipPosition="right"
+    >
+      <i
+        class="pi"
+        [class.pi-angle-right]="isCollapsed()"
+        [class.pi-angle-left]="!isCollapsed()"
+        aria-hidden="true"
+      ></i>
+    </button>
+  </div>
+  <nav id="layout-menu" class="layout-menu" aria-label="Điều hướng chính">
+    <ul class="layout-menu-list">
+      @for (item of visibleNavItems(); track item.routerLink) {
+        <li class="layout-menuitem">
+          <a
+            [routerLink]="item.routerLink"
+            routerLinkActive="active-route"
+            [routerLinkActiveOptions]="{ exact: false }"
+            pRipple
+            class="layout-menuitem-link"
+            [attr.aria-label]="item.label"
+            [pTooltip]="isCollapsed() ? item.label : ''"
+            [tooltipDisabled]="!isCollapsed()"
+            tooltipPosition="right"
+          >
+            <i [class]="item.icon + ' layout-menuitem-icon'" aria-hidden="true"></i>
+            <span class="layout-menuitem-text">{{ item.label }}</span>
+          </a>
+        </li>
+      }
+    </ul>
   </nav>
 </div>
