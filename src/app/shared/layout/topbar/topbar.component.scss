@@ -126,8 +126,9 @@
   }
 }
 
-/* Logout button: auto-width (not fixed circle) */
-.layout-topbar-menu-content button.layout-topbar-action {
+/* Logout / login buttons: auto-width (not fixed circle) */
+.layout-topbar-menu-content button.layout-topbar-action,
+button.layout-topbar-action.layout-topbar-login {
   width: auto;
   padding: 0 0.75rem;
   border-radius: var(--content-border-radius, 6px);
@@ -136,6 +137,35 @@
 
   span {
     font-size: 0.875rem;
-    @media screen and (max-width: 768px) { display: none; }
+  }
+}
+
+/* Logout text collapses to icon on small screens; aria-label keeps the
+ * accessible name, so only apply this to the signed-in logout action. */
+.layout-topbar-menu-content button.layout-topbar-action span {
+  @media screen and (max-width: 768px) { display: none; }
+}
+
+@media screen and (max-width: 768px) {
+  .layout-topbar {
+    padding: 0 1rem;
+  }
+
+  .layout-topbar-logo-container {
+    min-width: 0;
+  }
+
+  .layout-topbar-logo {
+    font-size: 1.1rem;
+
+    i {
+      font-size: 1.3rem;
+    }
+  }
+}
+
+@media screen and (max-width: 400px) {
+  .layout-topbar {
+    padding: 0 0.75rem;
   }
 }

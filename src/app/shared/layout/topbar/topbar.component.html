@@ -1,43 +1,66 @@
 <div class="layout-topbar">
   <!-- Left: hamburger + logo -->
   <div class="layout-topbar-logo-container">
-    <button
-      type="button"
-      class="layout-menu-button layout-topbar-action"
-      (click)="layoutService.onMenuToggle()"
-    >
-      <i class="pi pi-bars"></i>
-    </button>
+    @if (showMenu() && auth.isAuthenticated()) {
+      <button
+        type="button"
+        class="layout-menu-button layout-topbar-action"
+        (click)="layoutService.onMenuToggle()"
+        [attr.aria-label]="'NAV.MENU' | translate"
+        [pTooltip]="'NAV.MENU' | translate"
+        tooltipPosition="bottom"
+      >
+        <i class="pi pi-bars" aria-hidden="true"></i>
+      </button>
+    }
     <a class="layout-topbar-logo" routerLink="/">
-      <i class="pi pi-star-fill"></i>
+      <i class="pi pi-star-fill" aria-hidden="true"></i>
       <span>Xứ Đoàn</span>
     </a>
   </div>
 
-  <!-- Right: user actions -->
+  <!-- Right: auth actions -->
   <div class="layout-topbar-actions">
-    <div class="layout-topbar-menu">
-      <div class="layout-topbar-menu-content">
-        <p-avatar
-          [label]="userInitial()"
-          shape="circle"
-          class="layout-topbar-action"
-          [pTooltip]="auth.currentUser()?.displayName ?? ''"
-          tooltipPosition="bottom"
-        />
-        <span class="layout-topbar-username">{{ auth.currentUser()?.displayName }}</span>
-        <button
-          type="button"
-          class="layout-topbar-action"
-          (click)="auth.logout()"
-          pRipple
-          [pTooltip]="'NAV.LOGOUT' | translate"
-          tooltipPosition="bottom"
-        >
-          <i class="pi pi-sign-out"></i>
-          <span>{{ 'NAV.LOGOUT' | translate }}</span>
-        </button>
+    @if (auth.isAuthenticated()) {
+      @let name = displayName() || ('AUTH.USER_PLACEHOLDER' | translate);
+      <div class="layout-topbar-menu">
+        <div class="layout-topbar-menu-content">
+          <p-avatar
+            [image]="avatarImage()"
+            [label]="avatarImage() ? undefined : userInitial()"
+            shape="circle"
+            class="layout-topbar-action"
+            [pTooltip]="name"
+            tooltipPosition="bottom"
+          />
+          <span class="layout-topbar-username">{{ name }}</span>
+          <button
+            type="button"
+            class="layout-topbar-action"
+            (click)="auth.logout()"
+            pRipple
+            [attr.aria-label]="'NAV.LOGOUT' | translate"
+            [pTooltip]="'NAV.LOGOUT' | translate"
+            tooltipPosition="bottom"
+          >
+            <i class="pi pi-sign-out" aria-hidden="true"></i>
+            <span>{{ 'NAV.LOGOUT' | translate }}</span>
+          </button>
+        </div>
       </div>
-    </div>
+    } @else {
+      <button
+        type="button"
+        class="layout-topbar-action layout-topbar-login"
+        (click)="goToLogin()"
+        pRipple
+        [attr.aria-label]="'AUTH.LOGIN_BUTTON' | translate"
+        [pTooltip]="'AUTH.LOGIN_BUTTON' | translate"
+        tooltipPosition="bottom"
+      >
+        <i class="pi pi-sign-in" aria-hidden="true"></i>
+        <span>{{ 'AUTH.LOGIN_BUTTON' | translate }}</span>
+      </button>
+    }
   </div>
 </div>

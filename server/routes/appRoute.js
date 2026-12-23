@@ -17,6 +17,8 @@ const staticDir = path.join(__dirname, '..', config.staticDir);
 const ANGULAR_ROUTES = [
   '/',
   '/callback',
+  '/login',
+  '/access-denied',
   '/dashboard',
   '/children',
   '/children/*',

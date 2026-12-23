@@ -52,3 +52,19 @@ server/config/config.production.json
 *.js.map
 server/public/www/
 
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+
+# Certificates and private keys are sensitive — never commit them
+*.crt
+*.cer
+*.der
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+certs/

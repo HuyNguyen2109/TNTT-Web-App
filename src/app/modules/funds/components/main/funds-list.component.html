@@ -34,8 +34,12 @@
                 <td>{{ entry.amount | number }}</td>
                 <td>{{ entry.note }}</td>
                 <td>
-                  <p-button icon="pi pi-pencil" [text]="true" severity="info" />
-                  <p-button icon="pi pi-trash" [text]="true" severity="danger" />
+                  @if (permissions.can('funds', 'update')) {
+                    <p-button icon="pi pi-pencil" [text]="true" severity="info" />
+                  }
+                  @if (permissions.can('funds', 'delete')) {
+                    <p-button icon="pi pi-trash" [text]="true" severity="danger" />
+                  }
                 </td>
               </tr>
             </ng-template>
@@ -68,8 +72,12 @@
                 <td>{{ entry.amount | number }}</td>
                 <td>{{ entry.note }}</td>
                 <td>
-                  <p-button icon="pi pi-pencil" [text]="true" severity="info" />
-                  <p-button icon="pi pi-trash" [text]="true" severity="danger" />
+                  @if (permissions.can('funds', 'update')) {
+                    <p-button icon="pi pi-pencil" [text]="true" severity="info" />
+                  }
+                  @if (permissions.can('funds', 'delete')) {
+                    <p-button icon="pi pi-trash" [text]="true" severity="danger" />
+                  }
                 </td>
               </tr>
             </ng-template>

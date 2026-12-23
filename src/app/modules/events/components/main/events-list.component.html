@@ -11,11 +11,13 @@
           (input)="onSearch($event)"
         />
       </p-iconfield>
-      <p-button
-        icon="pi pi-plus"
-        [label]="'EVENTS.ADD_NEW' | translate"
-        severity="success"
-      />
+      @if (permissions.can('events', 'create')) {
+        <p-button
+          icon="pi pi-plus"
+          [label]="'EVENTS.ADD_NEW' | translate"
+          severity="success"
+        />
+      }
     </div>
   </div>
 
@@ -48,8 +50,12 @@
           <td>{{ event.date }}</td>
           <td>{{ event.description }}</td>
           <td>
-            <p-button icon="pi pi-pencil" [text]="true" severity="info" />
-            <p-button icon="pi pi-trash" [text]="true" severity="danger" />
+            @if (permissions.can('events', 'update')) {
+              <p-button icon="pi pi-pencil" [text]="true" severity="info" />
+            }
+            @if (permissions.can('events', 'delete')) {
+              <p-button icon="pi pi-trash" [text]="true" severity="danger" />
+            }
           </td>
         </tr>
       </ng-template>

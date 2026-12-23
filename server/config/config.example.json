@@ -1,9 +1,9 @@
 {
   "port": 3000,
-  "bypassAuth": false,
+  "trustProxy": 1,
   "session": {
     "secret": "CHANGE_ME_to_a_long_random_string",
-    "maxAgeHours": 8
+    "maxAgeHours": 1
   },
   "oidc": {
     "issuerUrl": "https://auth.example.com/application/o/<slug>/",
@@ -14,6 +14,9 @@
   },
   "backend": {
     "url": "http://localhost:4000"
+  },
+  "redis": {
+    "url": "redis://127.0.0.1:6379"
   },
   "cors": {
     "origin": false
