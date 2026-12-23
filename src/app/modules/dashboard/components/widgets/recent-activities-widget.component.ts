@@ -5,7 +5,7 @@ import { DashboardActivity } from '../../services/dashboard-dummy.service';
   standalone: false,
   selector: 'app-recent-activities-widget',
   template: `
-    <div class="card mb-8!">
+    <div class="card">
       <div class="font-semibold text-xl mb-4">{{ 'DASHBOARD.RECENT_ACTIVITIES' | translate }}</div>
       <p-table [value]="activities" [paginator]="true" [rows]="5" responsiveLayout="scroll">
         <ng-template #header>
