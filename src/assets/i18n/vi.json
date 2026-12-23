@@ -8,7 +8,11 @@
     "EVENTS": "Sự kiện",
     "DOCUMENTS": "Tài liệu",
     "LOGOUT": "Đăng xuất",
-    "MENU": "Mở menu"
+    "MENU": "Mở menu",
+    "BRAND": "Xứ Đoàn",
+    "FEEDBACK": "Góp ý",
+    "FEEDBACK_TOAST": "Tính năng góp ý đang được phát triển",
+    "USER_MENU": "Menu tài khoản"
   },
   "COMMON": {
     "SAVE": "Lưu",

@@ -1,10 +1,23 @@
-import { Component, inject, ElementRef, OnInit, OnDestroy, computed } from '@angular/core';
+import {
+  Component,
+  inject,
+  ElementRef,
+  OnInit,
+  OnDestroy,
+  computed,
+  signal,
+} from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { RippleModule } from 'primeng/ripple';
 import { TooltipModule } from 'primeng/tooltip';
+import { AvatarModule } from 'primeng/avatar';
+import { Menu, MenuModule } from 'primeng/menu';
+import { MenuItem, MessageService } from 'primeng/api';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { LayoutService } from '../layout.service';
 import { PermissionsService } from '../../../core/services/permissions.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { AppResource } from '../../../core/rbac/role-matrix';
 
 interface NavItem {
@@ -14,16 +27,36 @@ interface NavItem {
   resource: AppResource;
 }
 
+const AVATAR_URL_PREFIXES = ['data:', 'http://', 'https://', '/'];
+
+function isAvatarUrl(value: string | null | undefined): value is string {
+  const trimmed = value?.trim();
+  if (!trimmed) return false;
+  return AVATAR_URL_PREFIXES.some(prefix => trimmed.startsWith(prefix));
+}
+
 @Component({
   standalone: true,
   selector: 'app-sidebar',
-  imports: [RouterLink, RouterLinkActive, CommonModule, RippleModule, TooltipModule],
+  imports: [
+    RouterLink,
+    RouterLinkActive,
+    CommonModule,
+    RippleModule,
+    TooltipModule,
+    AvatarModule,
+    MenuModule,
+    TranslateModule,
+  ],
   templateUrl: './sidebar.component.html',
   styleUrl: './sidebar.component.scss',
 })
 export class SidebarComponent implements OnInit, OnDestroy {
   protected readonly layoutService = inject(LayoutService);
   protected readonly permissions = inject(PermissionsService);
+  protected readonly auth = inject(AuthService);
+  private readonly messageService = inject(MessageService);
+  private readonly translate = inject(TranslateService);
   private readonly el = inject(ElementRef);
 
   readonly navItems: NavItem[] = [
@@ -51,6 +84,37 @@ export class SidebarComponent implements OnInit, OnDestroy {
     this.isCollapsed() ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng',
   );
 
+  protected readonly displayName = computed(() => this.auth.displayName().trim());
+
+  protected readonly avatarImage = computed(() => {
+    const user = this.auth.currentUser();
+    if (!user) return undefined;
+    if (isAvatarUrl(user.avatarLocation)) return user.avatarLocation.trim();
+    if (isAvatarUrl(user.avatar)) return user.avatar.trim();
+    return undefined;
+  });
+
+  protected readonly userInitial = computed(() => {
+    const name = this.displayName();
+    if (!name) return 'U';
+
+    const parts = name.split(/\s+/).filter(Boolean);
+    if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
+    return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
+  });
+
+  protected readonly userMenuOpen = signal(false);
+
+  protected get userMenuItems(): MenuItem[] {
+    return [
+      {
+        label: this.translate.instant('NAV.LOGOUT'),
+        icon: 'pi pi-sign-out',
+        command: () => this.logout(),
+      },
+    ];
+  }
+
   private outsideClickListener?: (e: Event) => void;
 
   ngOnInit(): void {
@@ -74,5 +138,31 @@ export class SidebarComponent implements OnInit, OnDestroy {
 
   protected toggleSidebar(): void {
     this.layoutService.onMenuToggle();
+  }
+
+  protected showFeedbackToast(): void {
+    this.messageService.add({
+      severity: 'info',
+      summary: this.translate.instant('NAV.FEEDBACK'),
+      detail: this.translate.instant('NAV.FEEDBACK_TOAST'),
+    });
+  }
+
+  protected toggleUserMenu(menu: Menu, event: Event): void {
+    menu.toggle(event);
+    this.userMenuOpen.set(Boolean(menu.visible));
+  }
+
+  protected onUserMenuShow(): void {
+    this.userMenuOpen.set(true);
+  }
+
+  protected onUserMenuHide(): void {
+    this.userMenuOpen.set(false);
+  }
+
+  protected logout(): void {
+    this.userMenuOpen.set(false);
+    this.auth.logout();
   }
 }

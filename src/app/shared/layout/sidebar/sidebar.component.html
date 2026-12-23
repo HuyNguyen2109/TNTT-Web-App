@@ -1,5 +1,15 @@
 <div class="layout-sidebar" [class.layout-sidebar-collapsed]="isCollapsed()">
   <div class="layout-sidebar-header">
+    <a
+      class="layout-sidebar-brand"
+      routerLink="/dashboard"
+      [attr.aria-label]="'NAV.BRAND' | translate"
+    >
+      <span class="layout-sidebar-brand-mark" aria-hidden="true">
+        <i class="pi pi-star-fill"></i>
+      </span>
+      <span class="layout-sidebar-brand-text layout-menuitem-text">{{ 'NAV.BRAND' | translate }}</span>
+    </a>
     <button
       type="button"
       class="layout-sidebar-toggle"
@@ -40,4 +50,50 @@
       }
     </ul>
   </nav>
+
+  <div class="layout-sidebar-footer">
+    <button
+      type="button"
+      class="layout-menuitem-link layout-sidebar-feedback"
+      (click)="showFeedbackToast()"
+      [attr.aria-label]="'NAV.FEEDBACK' | translate"
+      [pTooltip]="'NAV.FEEDBACK' | translate"
+      [tooltipDisabled]="!isCollapsed()"
+      tooltipPosition="right"
+    >
+      <i class="pi pi-comment layout-menuitem-icon" aria-hidden="true"></i>
+      <span class="layout-menuitem-text">{{ 'NAV.FEEDBACK' | translate }}</span>
+    </button>
+
+    @let name = displayName() || ('AUTH.USER_PLACEHOLDER' | translate);
+    <button
+      type="button"
+      class="layout-menuitem-link layout-sidebar-user"
+      (click)="toggleUserMenu(userMenu, $event)"
+      aria-haspopup="menu"
+      [attr.aria-expanded]="userMenuOpen()"
+      [attr.aria-label]="'NAV.USER_MENU' | translate"
+      [pTooltip]="name"
+      [tooltipDisabled]="!isCollapsed()"
+      tooltipPosition="right"
+    >
+      <p-avatar
+        [image]="avatarImage()"
+        [label]="avatarImage() ? undefined : userInitial()"
+        shape="circle"
+        styleClass="layout-sidebar-avatar"
+      />
+      <span class="layout-sidebar-user-name layout-menuitem-text">{{ name }}</span>
+      <i class="pi pi-chevron-down layout-sidebar-user-chevron" aria-hidden="true"></i>
+    </button>
+    <p-menu
+      #userMenu
+      [popup]="true"
+      [appendTo]="'body'"
+      [model]="userMenuItems"
+      styleClass="layout-sidebar-user-menu"
+      (onShow)="onUserMenuShow()"
+      (onHide)="onUserMenuHide()"
+    ></p-menu>
+  </div>
 </div>

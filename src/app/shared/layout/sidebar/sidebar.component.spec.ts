@@ -1,11 +1,48 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+import { MessageService } from 'primeng/api';
 import { SidebarComponent } from './sidebar.component';
 import { LayoutService } from '../layout.service';
 import { PermissionsService } from '../../../core/services/permissions.service';
+import { AuthService } from '../../../core/services/auth.service';
+import { User } from '../../../core/models/user.model';
 import { AppResource } from '../../../core/rbac/role-matrix';
+
+const baseUser: User = {
+  id: 1,
+  username: 'giao.ly',
+  email: 'giao.ly@example.com',
+  holyname: 'Maria',
+  fullname: 'Maria Giao Ly',
+  phone_number: null,
+  birthday: null,
+  holy_birthday: null,
+  type: 'Member',
+  class: null,
+  avatar: '',
+  avatarMimeType: '',
+  avatarLocation: '',
+  notifications: [],
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+};
+
+function createFakeAuth(initialUser: User | null = baseUser) {
+  const currentUser = signal<User | null>(initialUser);
+  return {
+    currentUser,
+    isAuthenticated: computed(() => currentUser() !== null),
+    displayName: computed(() => {
+      const user = currentUser();
+      if (!user) return '';
+      return user.fullname?.trim() || user.username;
+    }),
+    logout: vi.fn(),
+  };
+}
 
 @Component({
   standalone: true,
@@ -31,6 +68,8 @@ function setViewportWidth(width: number): void {
 describe('SidebarComponent', () => {
   let layoutService: LayoutService;
   let can: ReturnType<typeof vi.fn>;
+  let fakeAuth: ReturnType<typeof createFakeAuth>;
+  let messageService: MessageService;
 
   function createFixture(): ComponentFixture<SidebarHostComponent> {
     const fixture = TestBed.createComponent(SidebarHostComponent);
@@ -41,19 +80,38 @@ describe('SidebarComponent', () => {
   beforeEach(async () => {
     setViewportWidth(600);
     can = vi.fn(() => true);
+    fakeAuth = createFakeAuth();
     await TestBed.configureTestingModule({
       imports: [SidebarHostComponent],
       providers: [
         provideRouter([]),
+        provideTranslateService(),
+        MessageService,
         { provide: PermissionsService, useValue: { can } },
+        { provide: AuthService, useValue: fakeAuth },
       ],
     }).compileComponents();
 
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('vi', {
+      NAV: {
+        BRAND: 'Xứ Đoàn',
+        FEEDBACK: 'Góp ý',
+        FEEDBACK_TOAST: 'Tính năng góp ý đang được phát triển',
+        USER_MENU: 'Menu tài khoản',
+        LOGOUT: 'Đăng xuất',
+      },
+      AUTH: { USER_PLACEHOLDER: 'Người dùng' },
+    });
+    translate.use('vi');
+
     layoutService = TestBed.inject(LayoutService);
+    messageService = TestBed.inject(MessageService);
   });
 
   afterEach(() => {
     setViewportWidth(1024);
+    document.querySelectorAll('.layout-sidebar-user-menu').forEach(node => node.remove());
   });
 
   it('opens the mobile menu when the topbar menu button is clicked', () => {
@@ -153,5 +211,95 @@ describe('SidebarComponent', () => {
     expect(links.every(link => Boolean(link.getAttribute('aria-label')))).toBe(true);
     expect(can).toHaveBeenCalledWith('events', 'view');
     expect(can).toHaveBeenCalledWith('documents', 'view');
+  });
+
+  it('renders the app brand at the top of the sidebar as a dashboard link', () => {
+    const fixture = createFixture();
+    const brand = fixture.nativeElement.querySelector('.layout-sidebar-brand') as HTMLAnchorElement;
+
+    expect(brand).not.toBeNull();
+    expect(brand.getAttribute('href')).toBe('/dashboard');
+    expect(brand.getAttribute('aria-label')).toBe('Xứ Đoàn');
+    expect(brand.querySelector('.layout-sidebar-brand-mark .pi-star-fill')).not.toBeNull();
+    expect(brand.querySelector('.layout-sidebar-brand-text')?.textContent?.trim()).toBe('Xứ Đoàn');
+  });
+
+  it('shows an info toast when the feedback control is clicked', () => {
+    const addSpy = vi.spyOn(messageService, 'add');
+    const fixture = createFixture();
+    const feedback = fixture.nativeElement.querySelector(
+      '.layout-sidebar-feedback',
+    ) as HTMLButtonElement;
+
+    expect(feedback).not.toBeNull();
+    expect(feedback.tagName).toBe('BUTTON');
+    expect(feedback.getAttribute('aria-label')).toBe('Góp ý');
+    expect(feedback.textContent).toContain('Góp ý');
+    expect(feedback.querySelector('.pi-comment')).not.toBeNull();
+
+    feedback.click();
+
+    expect(addSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        severity: 'info',
+        summary: 'Góp ý',
+        detail: 'Tính năng góp ý đang được phát triển',
+      }),
+    );
+  });
+
+  it('shows the signed-in user profile with initials and chevron', () => {
+    const fixture = createFixture();
+    const trigger = fixture.nativeElement.querySelector(
+      '.layout-sidebar-user',
+    ) as HTMLButtonElement;
+
+    expect(trigger).not.toBeNull();
+    expect(trigger.tagName).toBe('BUTTON');
+    expect(trigger.getAttribute('aria-haspopup')).toBe('menu');
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(trigger.getAttribute('aria-label')).toBe('Menu tài khoản');
+    expect(trigger.querySelector('.p-avatar-label')?.textContent?.trim()).toBe('ML');
+    expect(trigger.querySelector('.layout-sidebar-user-name')?.textContent?.trim()).toBe(
+      'Maria Giao Ly',
+    );
+    expect(trigger.querySelector('.layout-sidebar-user-chevron')).not.toBeNull();
+  });
+
+  it('uses the avatar image when the user has one', () => {
+    fakeAuth.currentUser.set({
+      ...baseUser,
+      avatarLocation: 'https://example.com/avatar.png',
+    });
+    const fixture = createFixture();
+    const avatarImage = fixture.nativeElement.querySelector(
+      '.layout-sidebar-avatar img',
+    ) as HTMLImageElement | null;
+
+    expect(avatarImage).not.toBeNull();
+    expect(avatarImage?.getAttribute('src')).toBe('https://example.com/avatar.png');
+  });
+
+  it('opens the user menu and logs out from its only action', () => {
+    const fixture = createFixture();
+    const trigger = fixture.nativeElement.querySelector(
+      '.layout-sidebar-user',
+    ) as HTMLButtonElement;
+
+    trigger.click();
+    fixture.detectChanges();
+
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+
+    const menu = document.querySelector('.layout-sidebar-user-menu');
+    expect(menu).not.toBeNull();
+    const items = Array.from(menu!.querySelectorAll('[role="menuitem"]')) as HTMLElement[];
+    expect(items).toHaveLength(1);
+    expect(items[0].textContent).toContain('Đăng xuất');
+    expect(items[0].querySelector('.pi-sign-out')).not.toBeNull();
+
+    (items[0].querySelector('.p-menu-item-content') as HTMLElement).click();
+
+    expect(fakeAuth.logout).toHaveBeenCalledTimes(1);
   });
 });
