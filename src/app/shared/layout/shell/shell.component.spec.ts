@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { ShellComponent } from './shell.component';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { TopbarComponent } from '../topbar/topbar.component';
@@ -33,9 +34,18 @@ describe('ShellComponent', () => {
       imports: [ShellComponent, DummyPageComponent],
       providers: [
         MessageService,
+        provideTranslateService(),
         provideRouter([
-          { path: 'dashboard', component: DummyPageComponent },
-          { path: 'members', component: DummyPageComponent },
+          {
+            path: 'dashboard',
+            component: DummyPageComponent,
+            data: { breadcrumb: 'NAV.DASHBOARD' },
+          },
+          {
+            path: 'members',
+            component: DummyPageComponent,
+            data: { breadcrumb: 'NAV.MEMBERS' },
+          },
         ]),
       ],
     })
@@ -48,6 +58,12 @@ describe('ShellComponent', () => {
         },
       })
       .compileComponents();
+
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('vi', {
+      NAV: { DASHBOARD: 'Thông tin chung', MEMBERS: 'Giáo Lý Viên' },
+    });
+    translate.use('vi');
   });
 
   it('renders the Sakai layout wrapper with a mask', () => {
@@ -89,5 +105,32 @@ describe('ShellComponent', () => {
 
     expect(hideMobileMenuSpy).toHaveBeenCalled();
     expect(setActivePathSpy).toHaveBeenCalledWith('/members');
+  });
+
+  it('renders the breadcrumb at the top of the main content above the routed page', async () => {
+    const fixture = TestBed.createComponent(ShellComponent);
+    const router = TestBed.inject(Router);
+
+    fixture.detectChanges();
+    await router.navigateByUrl('/members');
+    fixture.detectChanges();
+
+    const main = fixture.nativeElement.querySelector('.layout-main') as HTMLElement;
+    const breadcrumb = main.querySelector('app-breadcrumb') as HTMLElement | null;
+    const outlet = main.querySelector('router-outlet') as HTMLElement | null;
+
+    expect(breadcrumb).not.toBeNull();
+    expect(outlet).not.toBeNull();
+    expect(breadcrumb?.nextElementSibling).toBe(outlet);
+
+    const labels = Array.from(breadcrumb!.querySelectorAll('.breadcrumb-label')).map(el =>
+      el.textContent?.trim(),
+    );
+    expect(labels).toEqual(['Thông tin chung', 'Giáo Lý Viên']);
+    expect(
+      (breadcrumb!.querySelector('a.breadcrumb-link') as HTMLAnchorElement | null)?.getAttribute(
+        'href',
+      ),
+    ).toBe('/dashboard');
   });
 });
