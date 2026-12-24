@@ -50,15 +50,15 @@
   color: var(--neu-muted, #5b6d84);
 
   &:hover {
-    color: var(--blue-600, #2f5d9e);
+    color: var(--blue-600, #10b981);
     text-decoration: underline;
     text-underline-offset: 0.15rem;
   }
 
   &:focus-visible {
-    outline: 2px solid var(--blue-600, #2f5d9e);
+    outline: 2px solid var(--blue-600, #10b981);
     outline-offset: 2px;
-    color: var(--blue-600, #2f5d9e);
+    color: var(--blue-600, #10b981);
   }
 }
 

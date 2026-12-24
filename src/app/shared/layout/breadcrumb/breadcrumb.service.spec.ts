@@ -48,6 +48,8 @@ const routes: Routes = [
         data: { breadcrumb: 'NAV.FUNDS', icon: 'pi pi-wallet' },
         children: [{ path: '', component: DummyPageComponent }],
       },
+      { path: 'events', component: DummyPageComponent, data: { breadcrumb: 'NAV.EVENTS' } },
+      { path: 'children', component: DummyPageComponent },
       { path: 'plain', component: DummyPageComponent },
     ],
   },
@@ -56,6 +58,7 @@ const routes: Routes = [
 const VI_TRANSLATIONS = {
   NAV: {
     DASHBOARD: 'Thông tin chung',
+    CHILDREN: 'Thiếu Nhi',
     MEMBERS: 'Giáo Lý Viên',
     EVENTS: 'Sự kiện',
     FUNDS: 'Quỹ',
@@ -68,6 +71,7 @@ const VI_TRANSLATIONS = {
 const EN_TRANSLATIONS = {
   NAV: {
     DASHBOARD: 'Dashboard',
+    CHILDREN: 'Children',
     MEMBERS: 'Members',
     EVENTS: 'Events',
     FUNDS: 'Funds',
@@ -162,6 +166,17 @@ describe('BreadcrumbService', () => {
     await router.navigateByUrl('/plain');
 
     expect(service.breadcrumbs()).toEqual([]);
+  });
+
+  it('falls back to a known route label when route data is missing', async () => {
+    const service = TestBed.inject(BreadcrumbService);
+
+    await router.navigateByUrl('/children');
+
+    expect(service.breadcrumbs()).toEqual([
+      { label: 'Thông tin chung', routerLink: '/dashboard' },
+      { label: 'Thiếu Nhi' },
+    ]);
   });
 
   it('omits the dashboard root crumb when the current role cannot view the dashboard', async () => {

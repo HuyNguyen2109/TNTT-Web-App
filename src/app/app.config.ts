@@ -12,29 +12,10 @@ import { provideTranslateHttpLoader } from '@ngx-translate/http-loader';
 import { firstValueFrom } from 'rxjs';
 import { MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
-import { definePreset } from '@primeuix/themes';
 import Aura from '@primeuix/themes/aura';
 
 import { routes } from './app.routes';
 import { apiInterceptor } from './core/interceptors/api.interceptor';
-
-const AppThemePreset = definePreset(Aura, {
-  semantic: {
-    primary: {
-      50: '#eef4ff',
-      100: '#d9e6ff',
-      200: '#bcd3ff',
-      300: '#91b6f5',
-      400: '#5f8ed0',
-      500: '#2f5d9e',
-      600: '#244b83',
-      700: '#1c3c6a',
-      800: '#173156',
-      900: '#142b4a',
-      950: '#0c1c30',
-    },
-  },
-});
 
 const ACTIVE_LANGUAGE = 'vi';
 
@@ -49,7 +30,7 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes, withComponentInputBinding()),
     provideHttpClient(withInterceptors([apiInterceptor])),
     provideAnimationsAsync(),
-    providePrimeNG({ theme: { preset: AppThemePreset, options: { darkModeSelector: false } } }),
+    providePrimeNG({ theme: { preset: Aura, options: { darkModeSelector: false } } }),
     provideTranslateService({ lang: ACTIVE_LANGUAGE, fallbackLang: ACTIVE_LANGUAGE }),
     provideTranslateHttpLoader({ prefix: './assets/i18n/', suffix: '.json' }),
     provideAppInitializer(preloadTranslations),

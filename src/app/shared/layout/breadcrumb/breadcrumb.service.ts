@@ -26,6 +26,18 @@ interface BreadcrumbDefinition {
 const DASHBOARD_PATH = '/dashboard';
 const DASHBOARD_LABEL_KEY = 'NAV.DASHBOARD';
 
+// Fallback labels guarantee the breadcrumb renders even if a lazy route is
+// temporarily missing its `data.breadcrumb` metadata.
+const ROUTE_LABEL_KEYS: Readonly<Record<string, string>> = {
+  dashboard: 'NAV.DASHBOARD',
+  children: 'NAV.CHILDREN',
+  members: 'NAV.MEMBERS',
+  funds: 'NAV.FUNDS',
+  classes: 'NAV.CLASSES',
+  events: 'NAV.EVENTS',
+  documents: 'NAV.DOCUMENTS',
+};
+
 @Injectable({ providedIn: 'root' })
 export class BreadcrumbService {
   private readonly router = inject(Router);
@@ -113,7 +125,9 @@ export class BreadcrumbService {
       pathSegments = [...pathSegments, ...route.url.map(segment => segment.path)];
       const data = route.data;
       const rawLabelKey = data?.['breadcrumb'];
-      const labelKey = typeof rawLabelKey === 'string' ? rawLabelKey.trim() : '';
+      const routeLabelKey = typeof rawLabelKey === 'string' ? rawLabelKey.trim() : '';
+      const lastSegment = route.url.at(-1)?.path ?? '';
+      const labelKey = routeLabelKey || ROUTE_LABEL_KEYS[lastSegment] || '';
 
       if (labelKey) {
         const routerLink = this.buildRouterLink(pathSegments);

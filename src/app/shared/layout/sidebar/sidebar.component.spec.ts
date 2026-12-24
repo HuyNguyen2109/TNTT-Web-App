@@ -368,6 +368,34 @@ describe('SidebarComponent', () => {
     expect(can).toHaveBeenCalledWith('documents', 'view');
   });
 
+  it('navigates to every Internal route when its sidebar link is clicked', async () => {
+    setViewportWidth(1280);
+    const fixture = createFixture();
+    const router = TestBed.inject(Router);
+    const internalRoutes: [string, string][] = [
+      ['Thiếu Nhi', '/children'],
+      ['Giáo Lý Viên', '/members'],
+      ['Quỹ', '/funds'],
+      ['Lớp', '/classes'],
+      ['Sự kiện', '/events'],
+      ['Tài liệu', '/documents'],
+    ];
+
+    for (const [label, path] of internalRoutes) {
+      const link = fixture.nativeElement.querySelector(
+        `a.layout-menuitem-link[aria-label="${label}"]`,
+      ) as HTMLAnchorElement | null;
+      expect(link).not.toBeNull();
+      expect(link?.getAttribute('href')).toBe(path);
+
+      link?.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(router.url).toBe(path);
+    }
+  });
+
   it('exposes translated navigation and toggle accessible labels', () => {
     setViewportWidth(1280);
     const fixture = createFixture();

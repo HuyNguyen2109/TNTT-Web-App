@@ -55,7 +55,7 @@
 
   &:hover {
     background-color: rgba(255, 255, 255, 0.82);
-    color: var(--blue-600, #2f5d9e);
+    color: var(--blue-600, #10b981);
   }
 
   &:active {
@@ -63,7 +63,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid var(--blue-600, #2f5d9e);
+    outline: 2px solid var(--blue-600, #10b981);
     outline-offset: 2px;
   }
 }
@@ -133,7 +133,7 @@ button.layout-topbar-action.layout-topbar-login {
   }
 
   &:focus-visible {
-    outline: 2px solid var(--blue-600, #2f5d9e);
+    outline: 2px solid var(--blue-600, #10b981);
     outline-offset: 2px;
   }
 }
@@ -143,8 +143,8 @@ button.layout-topbar-action.layout-topbar-login {
   width: 2rem;
   height: 2rem;
   border: 1px solid rgba(255, 255, 255, 0.38);
-  background-image: var(--grad-primary, linear-gradient(135deg, #142b4a 0%, #21477a 52%, #2f5d9e 100%));
-  box-shadow: 0 6px 14px rgba(20, 43, 74, 0.2);
+  background-image: var(--grad-primary, linear-gradient(135deg, #34d399 0%, #10b981 55%, #0ea5e9 100%));
+  box-shadow: 0 6px 14px rgba(16, 185, 129, 0.25);
   color: #fff;
   font-size: 0.8rem;
   font-weight: 700;
@@ -201,7 +201,7 @@ button.layout-topbar-action.layout-topbar-login {
 
   i {
     font-size: 1.25rem;
-    color: var(--blue-600, #2f5d9e);
+    color: var(--blue-600, #10b981);
     opacity: 0.85;
   }
 }
@@ -235,8 +235,8 @@ button.layout-topbar-action.layout-topbar-login {
   width: 1.75rem;
   height: 1.75rem;
   border-radius: 50%;
-  background-image: var(--grad-primary, linear-gradient(135deg, #142b4a 0%, #21477a 52%, #2f5d9e 100%));
-  box-shadow: 0 6px 14px rgba(20, 43, 74, 0.2);
+  background-image: var(--grad-primary, linear-gradient(135deg, #34d399 0%, #10b981 55%, #0ea5e9 100%));
+  box-shadow: 0 6px 14px rgba(16, 185, 129, 0.25);
   color: #fff;
   font-size: 0.75rem;
 }

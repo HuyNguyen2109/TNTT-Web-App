@@ -117,13 +117,17 @@ describe('ShellComponent', () => {
     await router.navigateByUrl('/members');
     fixture.detectChanges();
 
-    const main = fixture.nativeElement.querySelector('.layout-main') as HTMLElement;
-    const breadcrumb = main.querySelector('app-breadcrumb') as HTMLElement | null;
-    const outlet = main.querySelector('router-outlet') as HTMLElement | null;
+    const container = fixture.nativeElement.querySelector(
+      '.layout-main-container',
+    ) as HTMLElement;
+    const breadcrumb = container.querySelector(':scope > app-breadcrumb') as HTMLElement | null;
+    const main = container.querySelector(':scope > .layout-main') as HTMLElement | null;
+    const outlet = main?.querySelector('router-outlet') as HTMLElement | null;
 
     expect(breadcrumb).not.toBeNull();
+    expect(main).not.toBeNull();
     expect(outlet).not.toBeNull();
-    expect(breadcrumb?.nextElementSibling).toBe(outlet);
+    expect(breadcrumb?.nextElementSibling).toBe(main);
 
     const labels = Array.from(breadcrumb!.querySelectorAll('.breadcrumb-label')).map(el =>
       el.textContent?.trim(),
