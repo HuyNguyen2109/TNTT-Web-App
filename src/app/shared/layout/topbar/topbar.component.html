@@ -31,10 +31,31 @@
           <span class="layout-topbar-notifications-title">
             {{ 'NAV.NOTIFICATIONS' | translate }}
           </span>
-          <div class="layout-topbar-notifications-empty">
-            <i class="pi pi-bell" aria-hidden="true"></i>
-            <span>{{ 'NAV.NOTIFICATIONS_EMPTY' | translate }}</span>
-          </div>
+          @if (hasNotifications()) {
+            <ul class="layout-topbar-notifications-list">
+              @for (notification of notifications(); track $index) {
+                <li class="layout-topbar-notifications-item">
+                  <span class="layout-topbar-notifications-icon" aria-hidden="true">
+                    <i class="pi pi-bell"></i>
+                  </span>
+                  <div class="layout-topbar-notifications-content">
+                    @if (notification.message) {
+                      <span class="layout-topbar-notifications-message">{{ notification.message }}</span>
+                    }
+                    <time
+                      class="layout-topbar-notifications-time"
+                      [attr.datetime]="notification.timestamp"
+                    >{{ notification.displayTime }}</time>
+                  </div>
+                </li>
+              }
+            </ul>
+          } @else {
+            <div class="layout-topbar-notifications-empty">
+              <i class="pi pi-bell" aria-hidden="true"></i>
+              <span>{{ 'NAV.NOTIFICATIONS_EMPTY' | translate }}</span>
+            </div>
+          }
         </div>
       </p-popover>
 
@@ -45,7 +66,7 @@
           (click)="toggleUserMenu(userMenu, $event)"
           aria-haspopup="menu"
           [attr.aria-expanded]="userMenuOpen()"
-          [attr.aria-label]="'NAV.USER_MENU' | translate"
+          [attr.aria-label]="'NAV.USER_MENU_FOR' | translate: { name: name }"
           [pTooltip]="name"
           tooltipPosition="bottom"
         >

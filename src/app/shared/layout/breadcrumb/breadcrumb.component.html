@@ -1,5 +1,5 @@
 @if (breadcrumbs().length > 0) {
-  <nav class="breadcrumb" aria-label="breadcrumb">
+  <nav class="breadcrumb" [attr.aria-label]="'NAV.BREADCRUMB' | translate">
     <ol class="breadcrumb-list">
       @for (item of breadcrumbs(); track $index; let first = $first; let last = $last) {
         <li class="breadcrumb-item">

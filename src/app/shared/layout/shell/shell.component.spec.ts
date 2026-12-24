@@ -7,6 +7,7 @@ import { SidebarComponent } from '../sidebar/sidebar.component';
 import { TopbarComponent } from '../topbar/topbar.component';
 import { LayoutService } from '../layout.service';
 import { MessageService } from 'primeng/api';
+import { PermissionsService } from '../../../core/services/permissions.service';
 
 @Component({
   selector: 'app-sidebar',
@@ -35,6 +36,7 @@ describe('ShellComponent', () => {
       providers: [
         MessageService,
         provideTranslateService(),
+        { provide: PermissionsService, useValue: { can: () => true } },
         provideRouter([
           {
             path: 'dashboard',
@@ -61,7 +63,7 @@ describe('ShellComponent', () => {
 
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('vi', {
-      NAV: { DASHBOARD: 'Thông tin chung', MEMBERS: 'Giáo Lý Viên' },
+      NAV: { DASHBOARD: 'Thông tin chung', MEMBERS: 'Giáo Lý Viên', BREADCRUMB: 'Đường dẫn' },
     });
     translate.use('vi');
   });

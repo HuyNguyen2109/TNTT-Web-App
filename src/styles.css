@@ -37,6 +37,16 @@ app-notifications-widget {
   display: block;
 }
 
+/* Allow dashboard grid tracks and cards to shrink on narrow viewports */
+app-dashboard .grid > * {
+  min-width: 0;
+}
+
+app-recent-activities-widget {
+  min-width: 0;
+  max-width: 100%;
+}
+
 /* ===================================================
  * Glassmorphism design language (app-wide)
  * Cool blue/lavender gradient page, frosted translucent
@@ -193,6 +203,7 @@ body {
   -webkit-backdrop-filter: var(--glass-blur);
   padding: 1.25rem;
   margin-bottom: 1.25rem;
+  min-width: 0;
   color: var(--neu-text);
 }
 
@@ -223,6 +234,71 @@ app-dashboard p-table {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   padding: 0;
+}
+
+/* Recent activities: keep the table inside its card and scroll internally
+ * on narrow viewports instead of widening the page. */
+app-recent-activities-widget .card {
+  min-width: 0;
+  max-width: 100%;
+}
+
+app-recent-activities-widget .recent-activities-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+app-recent-activities-widget p-table {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+
+app-recent-activities-widget .p-datatable-table-container {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+app-recent-activities-widget .p-datatable-table {
+  width: 100%;
+}
+
+app-recent-activities-widget .p-datatable-thead > tr > th,
+app-recent-activities-widget .p-datatable-tbody > tr > td {
+  padding: 0.5rem 0.4rem;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+app-recent-activities-widget .recent-activities-name {
+  min-width: 5.5rem;
+}
+
+app-recent-activities-widget .recent-activities-activity {
+  min-width: 7rem;
+}
+
+app-recent-activities-widget .recent-activities-date {
+  min-width: 5rem;
+  white-space: nowrap;
+}
+
+app-recent-activities-widget .recent-activities-status {
+  min-width: 5rem;
+}
+
+app-recent-activities-widget .p-tag {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+}
+
+app-recent-activities-widget .p-tag .p-tag-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
 }
 
 /* ===================================================
@@ -561,7 +637,8 @@ body .layout-topbar-notifications-panel .p-popover-content {
   background: transparent;
 }
 
-body .layout-topbar-user-menu.p-menu {
+body .layout-topbar-user-menu.p-menu,
+body .layout-sidebar-user-menu.p-menu {
   min-width: 12rem;
   padding: 0.35rem;
   background: var(--glass-surface-strong, linear-gradient(150deg, rgba(255, 255, 255, 0.82), rgba(228, 239, 255, 0.64)));
@@ -572,6 +649,7 @@ body .layout-topbar-user-menu.p-menu {
   -webkit-backdrop-filter: var(--glass-blur, blur(22px) saturate(150%));
 }
 
-body .layout-topbar-user-menu .p-menu-item-content {
+body .layout-topbar-user-menu .p-menu-item-content,
+body .layout-sidebar-user-menu .p-menu-item-content {
   border-radius: 0.65rem;
 }

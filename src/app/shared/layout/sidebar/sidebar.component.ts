@@ -21,7 +21,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { AppResource } from '../../../core/rbac/role-matrix';
 
 interface NavItem {
-  label: string;
+  labelKey: string;
   icon: string;
   routerLink: string;
   resource: AppResource;
@@ -69,7 +69,20 @@ export class SidebarComponent implements OnInit, OnDestroy {
   private readonly viewportWidth = signal(
     typeof window === 'undefined' ? 1280 : window.innerWidth,
   );
-  private readonly onResize = () => this.viewportWidth.set(window.innerWidth);
+  private readonly onResize = () => {
+    const width = window.innerWidth;
+    const wasMobile = this.viewportWidth() <= 991;
+    this.viewportWidth.set(width);
+
+    if (
+      wasMobile &&
+      width > 991 &&
+      (this.layoutService.mobileMenuActive() ||
+        this.layoutService.overlayMenuActive())
+    ) {
+      this.layoutService.hideMobileMenu();
+    }
+  };
 
   readonly navSections: NavSection[] = [
     {
@@ -77,7 +90,7 @@ export class SidebarComponent implements OnInit, OnDestroy {
       labelKey: 'NAV.SECTION_DASHBOARD',
       nested: false,
       items: [
-        { label: 'Thông tin chung', icon: 'pi pi-home', routerLink: '/dashboard', resource: 'dashboard' },
+        { labelKey: 'NAV.DASHBOARD', icon: 'pi pi-home', routerLink: '/dashboard', resource: 'dashboard' },
       ],
     },
     {
@@ -85,12 +98,12 @@ export class SidebarComponent implements OnInit, OnDestroy {
       labelKey: 'NAV.SECTION_INTERNAL',
       nested: true,
       items: [
-        { label: 'Thiếu Nhi',    icon: 'pi pi-users',    routerLink: '/children',  resource: 'children'  },
-        { label: 'Giáo Lý Viên', icon: 'pi pi-id-card',  routerLink: '/members',   resource: 'members'   },
-        { label: 'Quỹ',          icon: 'pi pi-wallet',   routerLink: '/funds',     resource: 'funds'     },
-        { label: 'Lớp',          icon: 'pi pi-book',     routerLink: '/classes',   resource: 'classes'   },
-        { label: 'Sự kiện',      icon: 'pi pi-calendar', routerLink: '/events',    resource: 'events'    },
-        { label: 'Tài liệu',     icon: 'pi pi-file',     routerLink: '/documents', resource: 'documents' },
+        { labelKey: 'NAV.CHILDREN',  icon: 'pi pi-users',    routerLink: '/children',  resource: 'children'  },
+        { labelKey: 'NAV.MEMBERS',   icon: 'pi pi-id-card',  routerLink: '/members',   resource: 'members'   },
+        { labelKey: 'NAV.FUNDS',     icon: 'pi pi-wallet',   routerLink: '/funds',     resource: 'funds'     },
+        { labelKey: 'NAV.CLASSES',   icon: 'pi pi-book',     routerLink: '/classes',   resource: 'classes'   },
+        { labelKey: 'NAV.EVENTS',    icon: 'pi pi-calendar', routerLink: '/events',    resource: 'events'    },
+        { labelKey: 'NAV.DOCUMENTS', icon: 'pi pi-file',     routerLink: '/documents', resource: 'documents' },
       ],
     },
   ];
@@ -111,18 +124,11 @@ export class SidebarComponent implements OnInit, OnDestroy {
     if (layout.menuMode() === 'overlay') {
       return !layout.overlayMenuActive();
     }
-    if (layout.mobileMenuActive()) {
-      return false;
-    }
     if (this.viewportWidth() <= 991) {
-      return true;
+      return !layout.mobileMenuActive();
     }
     return layout.staticMenuDesktopInactive();
   });
-
-  protected readonly toggleLabel = computed(() =>
-    this.isCollapsed() ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng',
-  );
 
   protected readonly displayName = computed(() => this.auth.displayName().trim());
 

@@ -109,9 +109,20 @@ describe('SidebarComponent', () => {
     translate.setTranslation('vi', {
       NAV: {
         BRAND: 'Xứ Đoàn',
+        DASHBOARD: 'Thông tin chung',
+        CHILDREN: 'Thiếu Nhi',
+        MEMBERS: 'Giáo Lý Viên',
+        FUNDS: 'Quỹ',
+        CLASSES: 'Lớp',
+        EVENTS: 'Sự kiện',
+        DOCUMENTS: 'Tài liệu',
         FEEDBACK: 'Góp ý',
         FEEDBACK_TOAST: 'Tính năng góp ý đang được phát triển',
         USER_MENU: 'Menu tài khoản',
+        USER_MENU_FOR: 'Menu tài khoản của {{name}}',
+        EXPAND_SIDEBAR: 'Mở rộng thanh điều hướng',
+        COLLAPSE_SIDEBAR: 'Thu gọn thanh điều hướng',
+        MAIN_NAVIGATION: 'Điều hướng chính',
         LOGOUT: 'Đăng xuất',
         SECTION_DASHBOARD: 'Dashboard',
         SECTION_INTERNAL: 'Nội bộ',
@@ -236,6 +247,50 @@ describe('SidebarComponent', () => {
     expect(layoutService.mobileMenuActive()).toBe(false);
   });
 
+  it('clears the mobile drawer when resizing above the breakpoint and allows desktop rail collapse', () => {
+    setViewportWidth(600);
+    const fixture = createFixture();
+    const wrapper = fixture.nativeElement.querySelector('.layout-wrapper') as HTMLElement;
+    const sidebar = fixture.nativeElement.querySelector('.layout-sidebar') as HTMLElement;
+    const toggle = fixture.nativeElement.querySelector('.layout-sidebar-toggle') as HTMLButtonElement;
+
+    toggle.click();
+    fixture.detectChanges();
+    expect(layoutService.mobileMenuActive()).toBe(true);
+    expect(wrapper.classList.contains('layout-mobile-active')).toBe(true);
+    expect(sidebar.classList.contains('layout-sidebar-collapsed')).toBe(false);
+
+    setViewportWidth(1280);
+    window.dispatchEvent(new Event('resize'));
+    fixture.detectChanges();
+
+    expect(layoutService.mobileMenuActive()).toBe(false);
+    expect(layoutService.overlayMenuActive()).toBe(false);
+    expect(wrapper.classList.contains('layout-mobile-active')).toBe(false);
+    expect(sidebar.classList.contains('layout-sidebar-collapsed')).toBe(false);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+
+    toggle.click();
+    fixture.detectChanges();
+
+    expect(layoutService.staticMenuDesktopInactive()).toBe(true);
+    expect(wrapper.classList.contains('layout-static-inactive')).toBe(true);
+    expect(sidebar.classList.contains('layout-sidebar-collapsed')).toBe(true);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('does not clear menu state when resizing on desktop with menus already closed', () => {
+    setViewportWidth(1280);
+    const fixture = createFixture();
+    const hideMobileMenuSpy = vi.spyOn(layoutService, 'hideMobileMenu');
+
+    setViewportWidth(1440);
+    window.dispatchEvent(new Event('resize'));
+    fixture.detectChanges();
+
+    expect(hideMobileMenuSpy).not.toHaveBeenCalled();
+  });
+
   it('groups General Info under Dashboard and all other items under Internal as sub-items', () => {
     setViewportWidth(1280);
     const fixture = createFixture();
@@ -311,6 +366,16 @@ describe('SidebarComponent', () => {
     expect(links.every(link => Boolean(link.getAttribute('aria-label')))).toBe(true);
     expect(can).toHaveBeenCalledWith('events', 'view');
     expect(can).toHaveBeenCalledWith('documents', 'view');
+  });
+
+  it('exposes translated navigation and toggle accessible labels', () => {
+    setViewportWidth(1280);
+    const fixture = createFixture();
+    const nav = fixture.nativeElement.querySelector('nav#layout-menu') as HTMLElement | null;
+    const toggle = fixture.nativeElement.querySelector('.layout-sidebar-toggle') as HTMLButtonElement;
+
+    expect(nav?.getAttribute('aria-label')).toBe('Điều hướng chính');
+    expect(toggle.getAttribute('aria-label')).toBe('Thu gọn thanh điều hướng');
   });
 
   it('omits the Dashboard section when the current role cannot view dashboard', () => {
@@ -393,7 +458,7 @@ describe('SidebarComponent', () => {
     expect(trigger.tagName).toBe('BUTTON');
     expect(trigger.getAttribute('aria-haspopup')).toBe('menu');
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
-    expect(trigger.getAttribute('aria-label')).toBe('Menu tài khoản');
+    expect(trigger.getAttribute('aria-label')).toBe('Menu tài khoản của Maria Giao Ly');
     expect(trigger.querySelector('.p-avatar-label')?.textContent?.trim()).toBe('ML');
     expect(trigger.querySelector('.layout-sidebar-user-name')?.textContent?.trim()).toBe(
       'Maria Giao Ly',

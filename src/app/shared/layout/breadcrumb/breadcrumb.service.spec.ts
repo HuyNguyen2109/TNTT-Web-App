@@ -8,6 +8,7 @@ import {
 } from '@angular/router';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { BreadcrumbService } from './breadcrumb.service';
+import { PermissionsService } from '../../../core/services/permissions.service';
 
 @Component({
   standalone: true,
@@ -79,12 +80,15 @@ const EN_TRANSLATIONS = {
 describe('BreadcrumbService', () => {
   let router: Router;
   let translate: TranslateService;
+  let can: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
+    can = vi.fn(() => true);
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes, withDisabledInitialNavigation()),
         provideTranslateService(),
+        { provide: PermissionsService, useValue: { can } },
       ],
     });
 
@@ -158,5 +162,29 @@ describe('BreadcrumbService', () => {
     await router.navigateByUrl('/plain');
 
     expect(service.breadcrumbs()).toEqual([]);
+  });
+
+  it('omits the dashboard root crumb when the current role cannot view the dashboard', async () => {
+    can.mockImplementation(
+      (resource: string, action: string) => !(resource === 'dashboard' && action === 'view'),
+    );
+    const service = TestBed.inject(BreadcrumbService);
+
+    await router.navigateByUrl('/members');
+
+    expect(can).toHaveBeenCalledWith('dashboard', 'view');
+    expect(service.breadcrumbs()).toEqual([{ label: 'Giáo Lý Viên' }]);
+  });
+
+  it('keeps the dashboard root crumb when the current role can view the dashboard', async () => {
+    const service = TestBed.inject(BreadcrumbService);
+
+    await router.navigateByUrl('/members');
+
+    expect(can).toHaveBeenCalledWith('dashboard', 'view');
+    expect(service.breadcrumbs()).toEqual([
+      { label: 'Thông tin chung', routerLink: '/dashboard' },
+      { label: 'Giáo Lý Viên' },
+    ]);
   });
 });

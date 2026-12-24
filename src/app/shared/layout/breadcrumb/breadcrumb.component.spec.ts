@@ -8,6 +8,7 @@ import {
 } from '@angular/router';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { BreadcrumbComponent } from './breadcrumb.component';
+import { PermissionsService } from '../../../core/services/permissions.service';
 
 @Component({
   standalone: true,
@@ -43,6 +44,7 @@ const VI_TRANSLATIONS = {
     DASHBOARD: 'Thông tin chung',
     MEMBERS: 'Giáo Lý Viên',
     FUNDS: 'Quỹ',
+    BREADCRUMB: 'Đường dẫn',
   },
 };
 
@@ -67,6 +69,7 @@ describe('BreadcrumbComponent', () => {
       providers: [
         provideRouter(routes, withDisabledInitialNavigation()),
         provideTranslateService(),
+        { provide: PermissionsService, useValue: { can: () => true } },
       ],
     });
 
@@ -82,7 +85,7 @@ describe('BreadcrumbComponent', () => {
     fixture.detectChanges();
 
     const nav = fixture.nativeElement.querySelector(
-      'nav[aria-label="breadcrumb"]',
+      'nav[aria-label="Đường dẫn"]',
     ) as HTMLElement | null;
     expect(nav).not.toBeNull();
     expect(nav?.className).toBe('breadcrumb');

@@ -17,6 +17,32 @@ function isAvatarUrl(value: string | null | undefined): value is string {
   return AVATAR_URL_PREFIXES.some(prefix => trimmed.startsWith(prefix));
 }
 
+function formatNotificationMessage(data: unknown): string {
+  if (typeof data === 'string') return data.trim();
+  if (typeof data === 'number' || typeof data === 'boolean') return String(data);
+  if (data && typeof data === 'object') {
+    const record = data as Record<string, unknown>;
+    for (const key of ['message', 'title', 'text', 'content', 'label']) {
+      const value = record[key];
+      if (typeof value === 'string' && value.trim()) return value.trim();
+    }
+    try {
+      const serialized = JSON.stringify(data);
+      return serialized && serialized !== '{}' ? serialized : '';
+    } catch {
+      return '';
+    }
+  }
+  return '';
+}
+
+function formatNotificationTime(timestamp: string): string {
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return timestamp;
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 @Component({
   standalone: true,
   selector: 'app-topbar',
@@ -55,9 +81,15 @@ export class TopbarComponent {
     return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
   });
 
-  protected readonly hasNotifications = computed(
-    () => (this.auth.currentUser()?.notifications?.length ?? 0) > 0,
+  protected readonly notifications = computed(() =>
+    (this.auth.currentUser()?.notifications ?? []).map(notification => ({
+      message: formatNotificationMessage(notification.data),
+      timestamp: notification.timestamp,
+      displayTime: formatNotificationTime(notification.timestamp),
+    })),
   );
+
+  protected readonly hasNotifications = computed(() => this.notifications().length > 0);
 
   protected readonly userMenuOpen = signal(false);
   protected readonly notificationsOpen = signal(false);

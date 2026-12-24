@@ -13,13 +13,16 @@
 }
 
 /* Desktop static mode: header and content both start right of the sidebar.
- * Collapsed static mode reserves the compact rail width instead. */
-.layout-wrapper.layout-static {
-  --layout-current-sidebar-offset: var(--layout-sidebar-offset, calc(17.5rem + 0.75rem));
-}
+ * Collapsed static mode reserves the compact rail width instead.
+ * Scoped to desktop so mobile offsets cannot lose on specificity. */
+@media screen and (min-width: 992px) {
+  .layout-wrapper.layout-static {
+    --layout-current-sidebar-offset: var(--layout-sidebar-offset, calc(17.5rem + 0.75rem));
+  }
 
-.layout-wrapper.layout-static.layout-static-inactive {
-  --layout-current-sidebar-offset: var(--layout-sidebar-offset-collapsed, calc(5rem + 0.75rem));
+  .layout-wrapper.layout-static.layout-static-inactive {
+    --layout-current-sidebar-offset: var(--layout-sidebar-offset-collapsed, calc(5rem + 0.75rem));
+  }
 }
 
 /* ===================================================

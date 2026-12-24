@@ -9,6 +9,7 @@ import {
 import { TranslateService } from '@ngx-translate/core';
 import { merge } from 'rxjs';
 import { filter } from 'rxjs/operators';
+import { PermissionsService } from '../../../core/services/permissions.service';
 
 export interface BreadcrumbItem {
   label: string;
@@ -30,6 +31,7 @@ export class BreadcrumbService {
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly permissions = inject(PermissionsService);
 
   private readonly definitions = signal<readonly BreadcrumbDefinition[]>([]);
   private readonly translationVersion = signal(0);
@@ -93,10 +95,11 @@ export class BreadcrumbService {
       ...(crumb.icon ? { icon: crumb.icon } : {}),
     }));
 
-    this.definitions.set([
-      { labelKey: DASHBOARD_LABEL_KEY, routerLink: DASHBOARD_PATH },
-      ...crumbs,
-    ]);
+    const rootCrumbs: BreadcrumbDefinition[] = this.permissions.can('dashboard', 'view')
+      ? [{ labelKey: DASHBOARD_LABEL_KEY, routerLink: DASHBOARD_PATH }]
+      : [];
+
+    this.definitions.set([...rootCrumbs, ...crumbs]);
   }
 
   private collectRouteBreadcrumbs(

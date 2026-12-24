@@ -59,6 +59,7 @@ describe('TopbarComponent', () => {
         LOGOUT: 'Đăng xuất',
         MENU: 'Mở menu',
         USER_MENU: 'Menu tài khoản',
+        USER_MENU_FOR: 'Menu tài khoản của {{name}}',
         NOTIFICATIONS: 'Thông báo',
         NOTIFICATIONS_EMPTY: 'Chưa có thông báo mới',
       },
@@ -140,7 +141,7 @@ describe('TopbarComponent', () => {
     expect(trigger).not.toBeNull();
     expect(trigger?.getAttribute('aria-haspopup')).toBe('menu');
     expect(trigger?.getAttribute('aria-expanded')).toBe('false');
-    expect(trigger?.getAttribute('aria-label')).toBe('Menu tài khoản');
+    expect(trigger?.getAttribute('aria-label')).toBe('Menu tài khoản của Maria Giao Ly');
 
     const avatar = trigger?.querySelector('.p-avatar') as HTMLElement | null;
     expect(avatar).not.toBeNull();
@@ -159,6 +160,13 @@ describe('TopbarComponent', () => {
     ) as HTMLElement | null;
     expect(username?.textContent?.trim()).toBe('Người dùng');
     expect(fixture.nativeElement.querySelector('.p-avatar-label')?.textContent?.trim()).toBe('U');
+    expect(
+      (
+        fixture.nativeElement.querySelector(
+          'button.layout-topbar-user',
+        ) as HTMLButtonElement | null
+      )?.getAttribute('aria-label'),
+    ).toBe('Menu tài khoản của Người dùng');
   });
 
   it('opens an accessible notifications panel when the bell is clicked', async () => {
@@ -167,6 +175,9 @@ describe('TopbarComponent', () => {
     const notificationButton = fixture.nativeElement.querySelector(
       'button.layout-topbar-notification',
     ) as HTMLButtonElement;
+    expect(
+      fixture.nativeElement.querySelector('.layout-topbar-notification-dot'),
+    ).toBeNull();
 
     notificationButton.click();
     fixture.detectChanges();
@@ -178,6 +189,42 @@ describe('TopbarComponent', () => {
     expect(panel?.getAttribute('aria-label')).toBe('Thông báo');
     expect(panel?.textContent).toContain('Thông báo');
     expect(panel?.textContent).toContain('Chưa có thông báo mới');
+  });
+
+  it('renders the user notification list when notifications are present', async () => {
+    const { fixture } = await setup({
+      ...baseUser,
+      notifications: [
+        { data: 'Đơn đăng ký mới', timestamp: '2026-12-20T08:30:00.000Z' },
+        { data: { message: 'Quỹ đã cập nhật' }, timestamp: '2026-12-21T09:00:00.000Z' },
+      ],
+    });
+
+    const notificationButton = fixture.nativeElement.querySelector(
+      'button.layout-topbar-notification',
+    ) as HTMLButtonElement;
+    expect(
+      notificationButton.querySelector('.layout-topbar-notification-dot'),
+    ).not.toBeNull();
+
+    notificationButton.click();
+    fixture.detectChanges();
+
+    const panel = document.querySelector(
+      '.layout-topbar-notifications-panel',
+    ) as HTMLElement | null;
+    expect(panel).not.toBeNull();
+    expect(panel?.textContent).not.toContain('Chưa có thông báo mới');
+
+    const items = Array.from(
+      panel?.querySelectorAll('li.layout-topbar-notifications-item') ?? [],
+    ) as HTMLElement[];
+    expect(items).toHaveLength(2);
+    expect(items[0].textContent).toContain('Đơn đăng ký mới');
+    expect(items[1].textContent).toContain('Quỹ đã cập nhật');
+    expect(items[0].querySelector('time')?.getAttribute('datetime')).toBe(
+      '2026-12-20T08:30:00.000Z',
+    );
   });
 
   it('opens the user menu with a single Logout action and calls auth.logout()', async () => {

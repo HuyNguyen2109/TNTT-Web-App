@@ -1,3 +1,4 @@
+@let toggleLabel = (isCollapsed() ? 'NAV.EXPAND_SIDEBAR' : 'NAV.COLLAPSE_SIDEBAR') | translate;
 <div class="layout-sidebar" [class.layout-sidebar-collapsed]="isCollapsed()">
   <div class="layout-sidebar-header">
     <a
@@ -14,10 +15,10 @@
       type="button"
       class="layout-sidebar-toggle"
       (click)="toggleSidebar()"
-      [attr.aria-label]="toggleLabel()"
+      [attr.aria-label]="toggleLabel"
       [attr.aria-expanded]="!isCollapsed()"
       aria-controls="layout-menu"
-      [pTooltip]="toggleLabel()"
+      [pTooltip]="toggleLabel"
       tooltipPosition="right"
     >
       <i
@@ -28,7 +29,11 @@
       ></i>
     </button>
   </div>
-  <nav id="layout-menu" class="layout-menu" aria-label="Điều hướng chính">
+  <nav
+    id="layout-menu"
+    class="layout-menu"
+    [attr.aria-label]="'NAV.MAIN_NAVIGATION' | translate"
+  >
     @for (section of visibleNavSections(); track section.id) {
       @let sectionLabel = section.labelKey | translate;
       <section
@@ -41,6 +46,7 @@
         }
         <ul class="layout-menu-list" [class.layout-menu-sublist]="section.nested">
           @for (item of section.items; track item.routerLink) {
+            @let itemLabel = item.labelKey | translate;
             <li class="layout-menuitem">
               <a
                 [routerLink]="item.routerLink"
@@ -48,13 +54,13 @@
                 [routerLinkActiveOptions]="{ exact: false }"
                 pRipple
                 class="layout-menuitem-link"
-                [attr.aria-label]="item.label"
-                [pTooltip]="isCollapsed() ? item.label : ''"
+                [attr.aria-label]="itemLabel"
+                [pTooltip]="isCollapsed() ? itemLabel : ''"
                 [tooltipDisabled]="!isCollapsed()"
                 tooltipPosition="right"
               >
                 <i [class]="item.icon + ' layout-menuitem-icon'" aria-hidden="true"></i>
-                <span class="layout-menuitem-text">{{ item.label }}</span>
+                <span class="layout-menuitem-text">{{ itemLabel }}</span>
               </a>
             </li>
           }
@@ -84,7 +90,7 @@
       (click)="toggleUserMenu(userMenu, $event)"
       aria-haspopup="menu"
       [attr.aria-expanded]="userMenuOpen()"
-      [attr.aria-label]="'NAV.USER_MENU' | translate"
+      [attr.aria-label]="'NAV.USER_MENU_FOR' | translate: { name: name }"
       [pTooltip]="name"
       [tooltipDisabled]="!isCollapsed()"
       tooltipPosition="right"
