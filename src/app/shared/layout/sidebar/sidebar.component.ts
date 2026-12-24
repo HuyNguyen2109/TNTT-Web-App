@@ -27,6 +27,13 @@ interface NavItem {
   resource: AppResource;
 }
 
+interface NavSection {
+  id: 'dashboard' | 'internal';
+  labelKey: string;
+  items: NavItem[];
+  nested: boolean;
+}
+
 const AVATAR_URL_PREFIXES = ['data:', 'http://', 'https://', '/'];
 
 function isAvatarUrl(value: string | null | undefined): value is string {
@@ -64,18 +71,37 @@ export class SidebarComponent implements OnInit, OnDestroy {
   );
   private readonly onResize = () => this.viewportWidth.set(window.innerWidth);
 
-  readonly navItems: NavItem[] = [
-    { label: 'Thông tin chung', icon: 'pi pi-home',      routerLink: '/dashboard', resource: 'dashboard' },
-    { label: 'Thiếu Nhi',      icon: 'pi pi-users',     routerLink: '/children',  resource: 'children'  },
-    { label: 'Giáo Lý Viên',   icon: 'pi pi-id-card',   routerLink: '/members',   resource: 'members'   },
-    { label: 'Quỹ',            icon: 'pi pi-wallet',    routerLink: '/funds',     resource: 'funds'     },
-    { label: 'Lớp',            icon: 'pi pi-book',      routerLink: '/classes',   resource: 'classes'   },
-    { label: 'Sự kiện',        icon: 'pi pi-calendar',  routerLink: '/events',    resource: 'events'    },
-    { label: 'Tài liệu',       icon: 'pi pi-file',      routerLink: '/documents', resource: 'documents' },
+  readonly navSections: NavSection[] = [
+    {
+      id: 'dashboard',
+      labelKey: 'NAV.SECTION_DASHBOARD',
+      nested: false,
+      items: [
+        { label: 'Thông tin chung', icon: 'pi pi-home', routerLink: '/dashboard', resource: 'dashboard' },
+      ],
+    },
+    {
+      id: 'internal',
+      labelKey: 'NAV.SECTION_INTERNAL',
+      nested: true,
+      items: [
+        { label: 'Thiếu Nhi',    icon: 'pi pi-users',    routerLink: '/children',  resource: 'children'  },
+        { label: 'Giáo Lý Viên', icon: 'pi pi-id-card',  routerLink: '/members',   resource: 'members'   },
+        { label: 'Quỹ',          icon: 'pi pi-wallet',   routerLink: '/funds',     resource: 'funds'     },
+        { label: 'Lớp',          icon: 'pi pi-book',     routerLink: '/classes',   resource: 'classes'   },
+        { label: 'Sự kiện',      icon: 'pi pi-calendar', routerLink: '/events',    resource: 'events'    },
+        { label: 'Tài liệu',     icon: 'pi pi-file',     routerLink: '/documents', resource: 'documents' },
+      ],
+    },
   ];
 
-  readonly visibleNavItems = computed(() =>
-    this.navItems.filter(item => this.permissions.can(item.resource, 'view')),
+  readonly visibleNavSections = computed(() =>
+    this.navSections
+      .map(section => ({
+        ...section,
+        items: section.items.filter(item => this.permissions.can(item.resource, 'view')),
+      }))
+      .filter(section => section.items.length > 0),
   );
 
   /* Collapsed on desktop = user toggled rail; on mobile = compact rail until

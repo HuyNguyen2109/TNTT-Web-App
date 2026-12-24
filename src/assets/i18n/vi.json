@@ -14,7 +14,9 @@
     "FEEDBACK_TOAST": "Tính năng góp ý đang được phát triển",
     "USER_MENU": "Menu tài khoản",
     "NOTIFICATIONS": "Thông báo",
-    "NOTIFICATIONS_EMPTY": "Chưa có thông báo mới"
+    "NOTIFICATIONS_EMPTY": "Chưa có thông báo mới",
+    "SECTION_DASHBOARD": "Dashboard",
+    "SECTION_INTERNAL": "Nội bộ"
   },
   "COMMON": {
     "SAVE": "Lưu",

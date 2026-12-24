@@ -29,26 +29,38 @@
     </button>
   </div>
   <nav id="layout-menu" class="layout-menu" aria-label="Điều hướng chính">
-    <ul class="layout-menu-list">
-      @for (item of visibleNavItems(); track item.routerLink) {
-        <li class="layout-menuitem">
-          <a
-            [routerLink]="item.routerLink"
-            routerLinkActive="active-route"
-            [routerLinkActiveOptions]="{ exact: false }"
-            pRipple
-            class="layout-menuitem-link"
-            [attr.aria-label]="item.label"
-            [pTooltip]="isCollapsed() ? item.label : ''"
-            [tooltipDisabled]="!isCollapsed()"
-            tooltipPosition="right"
-          >
-            <i [class]="item.icon + ' layout-menuitem-icon'" aria-hidden="true"></i>
-            <span class="layout-menuitem-text">{{ item.label }}</span>
-          </a>
-        </li>
-      }
-    </ul>
+    @for (section of visibleNavSections(); track section.id) {
+      @let sectionLabel = section.labelKey | translate;
+      <section
+        class="layout-nav-section"
+        [class.layout-nav-section-nested]="section.nested"
+        [attr.aria-label]="sectionLabel"
+      >
+        @if (!isCollapsed()) {
+          <h2 class="layout-nav-section-heading">{{ sectionLabel }}</h2>
+        }
+        <ul class="layout-menu-list" [class.layout-menu-sublist]="section.nested">
+          @for (item of section.items; track item.routerLink) {
+            <li class="layout-menuitem">
+              <a
+                [routerLink]="item.routerLink"
+                routerLinkActive="active-route"
+                [routerLinkActiveOptions]="{ exact: false }"
+                pRipple
+                class="layout-menuitem-link"
+                [attr.aria-label]="item.label"
+                [pTooltip]="isCollapsed() ? item.label : ''"
+                [tooltipDisabled]="!isCollapsed()"
+                tooltipPosition="right"
+              >
+                <i [class]="item.icon + ' layout-menuitem-icon'" aria-hidden="true"></i>
+                <span class="layout-menuitem-text">{{ item.label }}</span>
+              </a>
+            </li>
+          }
+        </ul>
+      </section>
+    }
   </nav>
 
   <div class="layout-sidebar-footer">

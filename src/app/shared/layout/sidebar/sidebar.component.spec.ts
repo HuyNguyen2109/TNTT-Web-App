@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { MessageService } from 'primeng/api';
 import { SidebarComponent } from './sidebar.component';
@@ -58,6 +58,22 @@ class SidebarHostComponent {
   readonly layoutService = inject(LayoutService);
 }
 
+@Component({
+  standalone: true,
+  template: '',
+})
+class SidebarTestPageComponent {}
+
+const SIDEBAR_TEST_ROUTES = [
+  'dashboard',
+  'children',
+  'members',
+  'funds',
+  'classes',
+  'events',
+  'documents',
+].map(path => ({ path, component: SidebarTestPageComponent }));
+
 function setViewportWidth(width: number): void {
   Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: width });
 }
@@ -81,7 +97,7 @@ describe('SidebarComponent', () => {
     await TestBed.configureTestingModule({
       imports: [SidebarHostComponent],
       providers: [
-        provideRouter([]),
+        provideRouter(SIDEBAR_TEST_ROUTES),
         provideTranslateService(),
         MessageService,
         { provide: PermissionsService, useValue: { can } },
@@ -97,6 +113,8 @@ describe('SidebarComponent', () => {
         FEEDBACK_TOAST: 'Tính năng góp ý đang được phát triển',
         USER_MENU: 'Menu tài khoản',
         LOGOUT: 'Đăng xuất',
+        SECTION_DASHBOARD: 'Dashboard',
+        SECTION_INTERNAL: 'Nội bộ',
       },
       AUTH: { USER_PLACEHOLDER: 'Người dùng' },
     });
@@ -218,6 +236,65 @@ describe('SidebarComponent', () => {
     expect(layoutService.mobileMenuActive()).toBe(false);
   });
 
+  it('groups General Info under Dashboard and all other items under Internal as sub-items', () => {
+    setViewportWidth(1280);
+    const fixture = createFixture();
+    const sections = Array.from(
+      fixture.nativeElement.querySelectorAll('.layout-nav-section'),
+    ) as HTMLElement[];
+
+    expect(sections).toHaveLength(2);
+    expect(
+      sections.map(section =>
+        section.querySelector('.layout-nav-section-heading')?.textContent?.trim(),
+      ),
+    ).toEqual(['Dashboard', 'Nội bộ']);
+
+    const [dashboard, internal] = sections;
+    const dashboardLinks = Array.from(
+      dashboard.querySelectorAll('a.layout-menuitem-link'),
+    ) as HTMLAnchorElement[];
+    expect(dashboardLinks.map(link => link.getAttribute('href'))).toEqual(['/dashboard']);
+    expect(dashboard.querySelector('.layout-menu-sublist')).toBeNull();
+
+    const internalList = internal.querySelector('ul.layout-menu-sublist') as HTMLElement | null;
+    expect(internalList).not.toBeNull();
+    const internalLinks = Array.from(
+      internalList!.querySelectorAll('a.layout-menuitem-link'),
+    ) as HTMLAnchorElement[];
+    expect(internalLinks.map(link => link.getAttribute('href'))).toEqual([
+      '/children',
+      '/members',
+      '/funds',
+      '/classes',
+      '/events',
+      '/documents',
+    ]);
+    expect(internalList!.querySelectorAll('li.layout-menuitem')).toHaveLength(6);
+  });
+
+  it('hides section headings in the collapsed rail while keeping every item accessible', () => {
+    const fixture = createFixture();
+    const sidebar = fixture.nativeElement.querySelector('.layout-sidebar') as HTMLElement;
+    const links = Array.from(
+      fixture.nativeElement.querySelectorAll('a.layout-menuitem-link'),
+    ) as HTMLAnchorElement[];
+
+    expect(sidebar.classList.contains('layout-sidebar-collapsed')).toBe(true);
+    expect(fixture.nativeElement.querySelectorAll('.layout-nav-section-heading')).toHaveLength(0);
+    expect(fixture.nativeElement.querySelectorAll('.layout-nav-section')).toHaveLength(2);
+    expect(links.map(link => link.getAttribute('href'))).toEqual([
+      '/dashboard',
+      '/children',
+      '/members',
+      '/funds',
+      '/classes',
+      '/events',
+      '/documents',
+    ]);
+    expect(links.every(link => Boolean(link.getAttribute('aria-label')))).toBe(true);
+  });
+
   it('renders only navigation items the current role can view', () => {
     can.mockImplementation((resource: AppResource) => resource !== 'events');
 
@@ -234,6 +311,41 @@ describe('SidebarComponent', () => {
     expect(links.every(link => Boolean(link.getAttribute('aria-label')))).toBe(true);
     expect(can).toHaveBeenCalledWith('events', 'view');
     expect(can).toHaveBeenCalledWith('documents', 'view');
+  });
+
+  it('omits the Dashboard section when the current role cannot view dashboard', () => {
+    setViewportWidth(1280);
+    can.mockImplementation((resource: AppResource) => resource !== 'dashboard');
+
+    const fixture = createFixture();
+    const sections = Array.from(
+      fixture.nativeElement.querySelectorAll('.layout-nav-section'),
+    ) as HTMLElement[];
+    const links = Array.from(
+      fixture.nativeElement.querySelectorAll('a.layout-menuitem-link'),
+    ) as HTMLAnchorElement[];
+
+    expect(sections).toHaveLength(1);
+    expect(
+      sections[0].querySelector('.layout-nav-section-heading')?.textContent?.trim(),
+    ).toBe('Nội bộ');
+    expect(sections[0].querySelectorAll('a.layout-menuitem-link')).toHaveLength(6);
+    expect(links.some(link => link.getAttribute('href') === '/dashboard')).toBe(false);
+    expect(can).toHaveBeenCalledWith('dashboard', 'view');
+  });
+
+  it('applies the active route class only to the active Internal sub-item', async () => {
+    setViewportWidth(1280);
+    const fixture = createFixture();
+    const router = TestBed.inject(Router);
+
+    await router.navigateByUrl('/members');
+    fixture.detectChanges();
+
+    const activeLinks = Array.from(
+      fixture.nativeElement.querySelectorAll('a.layout-menuitem-link.active-route'),
+    ) as HTMLAnchorElement[];
+    expect(activeLinks.map(link => link.getAttribute('href'))).toEqual(['/members']);
   });
 
   it('renders the app brand at the top of the sidebar as a dashboard link', () => {
