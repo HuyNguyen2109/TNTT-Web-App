@@ -1,11 +1,13 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { ShellComponent } from './shell.component';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { TopbarComponent } from '../topbar/topbar.component';
 import { LayoutService } from '../layout.service';
 import { MessageService } from 'primeng/api';
+import { PermissionsService } from '../../../core/services/permissions.service';
 
 @Component({
   selector: 'app-sidebar',
@@ -33,9 +35,19 @@ describe('ShellComponent', () => {
       imports: [ShellComponent, DummyPageComponent],
       providers: [
         MessageService,
+        provideTranslateService(),
+        { provide: PermissionsService, useValue: { can: () => true } },
         provideRouter([
-          { path: 'dashboard', component: DummyPageComponent },
-          { path: 'members', component: DummyPageComponent },
+          {
+            path: 'dashboard',
+            component: DummyPageComponent,
+            data: { breadcrumb: 'NAV.DASHBOARD' },
+          },
+          {
+            path: 'members',
+            component: DummyPageComponent,
+            data: { breadcrumb: 'NAV.MEMBERS' },
+          },
         ]),
       ],
     })
@@ -48,6 +60,12 @@ describe('ShellComponent', () => {
         },
       })
       .compileComponents();
+
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('vi', {
+      NAV: { DASHBOARD: 'Thông tin chung', MEMBERS: 'Giáo Lý Viên', BREADCRUMB: 'Đường dẫn' },
+    });
+    translate.use('vi');
   });
 
   it('renders the Sakai layout wrapper with a mask', () => {
@@ -89,5 +107,36 @@ describe('ShellComponent', () => {
 
     expect(hideMobileMenuSpy).toHaveBeenCalled();
     expect(setActivePathSpy).toHaveBeenCalledWith('/members');
+  });
+
+  it('renders the breadcrumb at the top of the main content above the routed page', async () => {
+    const fixture = TestBed.createComponent(ShellComponent);
+    const router = TestBed.inject(Router);
+
+    fixture.detectChanges();
+    await router.navigateByUrl('/members');
+    fixture.detectChanges();
+
+    const container = fixture.nativeElement.querySelector(
+      '.layout-main-container',
+    ) as HTMLElement;
+    const breadcrumb = container.querySelector(':scope > app-breadcrumb') as HTMLElement | null;
+    const main = container.querySelector(':scope > .layout-main') as HTMLElement | null;
+    const outlet = main?.querySelector('router-outlet') as HTMLElement | null;
+
+    expect(breadcrumb).not.toBeNull();
+    expect(main).not.toBeNull();
+    expect(outlet).not.toBeNull();
+    expect(breadcrumb?.nextElementSibling).toBe(main);
+
+    const labels = Array.from(breadcrumb!.querySelectorAll('.breadcrumb-label')).map(el =>
+      el.textContent?.trim(),
+    );
+    expect(labels).toEqual(['Thông tin chung', 'Giáo Lý Viên']);
+    expect(
+      (breadcrumb!.querySelector('a.breadcrumb-link') as HTMLAnchorElement | null)?.getAttribute(
+        'href',
+      ),
+    ).toBe('/dashboard');
   });
 });

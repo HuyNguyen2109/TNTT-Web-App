@@ -1,18 +1,117 @@
-<div class="layout-sidebar">
-  <nav class="layout-menu">
-    @for (item of visibleNavItems(); track item.routerLink) {
-      <li class="layout-menuitem">
-        <a
-          [routerLink]="item.routerLink"
-          routerLinkActive="active-route"
-          [routerLinkActiveOptions]="{ exact: false }"
-          pRipple
-          class="layout-menuitem-link"
-        >
-          <i [class]="item.icon + ' layout-menuitem-icon'"></i>
-          <span class="layout-menuitem-text">{{ item.label }}</span>
-        </a>
-      </li>
+@let toggleLabel = (isCollapsed() ? 'NAV.EXPAND_SIDEBAR' : 'NAV.COLLAPSE_SIDEBAR') | translate;
+<div class="layout-sidebar" [class.layout-sidebar-collapsed]="isCollapsed()">
+  <div class="layout-sidebar-header">
+    <a
+      class="layout-sidebar-brand"
+      routerLink="/dashboard"
+      [attr.aria-label]="'NAV.BRAND' | translate"
+    >
+      <span class="layout-sidebar-brand-mark" aria-hidden="true">
+        <i class="pi pi-star-fill"></i>
+      </span>
+      <span class="layout-sidebar-brand-text layout-menuitem-text">{{ 'NAV.BRAND' | translate }}</span>
+    </a>
+    <button
+      type="button"
+      class="layout-sidebar-toggle"
+      (click)="toggleSidebar()"
+      [attr.aria-label]="toggleLabel"
+      [attr.aria-expanded]="!isCollapsed()"
+      aria-controls="layout-menu"
+      [pTooltip]="toggleLabel"
+      tooltipPosition="right"
+    >
+      <i
+        class="pi"
+        [class.pi-angle-right]="isCollapsed()"
+        [class.pi-angle-left]="!isCollapsed()"
+        aria-hidden="true"
+      ></i>
+    </button>
+  </div>
+  <nav
+    id="layout-menu"
+    class="layout-menu"
+    [attr.aria-label]="'NAV.MAIN_NAVIGATION' | translate"
+  >
+    @for (section of visibleNavSections(); track section.id) {
+      @let sectionLabel = section.labelKey | translate;
+      <section
+        class="layout-nav-section"
+        [class.layout-nav-section-nested]="section.nested"
+        [attr.aria-label]="sectionLabel"
+      >
+        @if (!isCollapsed()) {
+          <h2 class="layout-nav-section-heading">{{ sectionLabel }}</h2>
+        }
+        <ul class="layout-menu-list" [class.layout-menu-sublist]="section.nested">
+          @for (item of section.items; track item.routerLink) {
+            @let itemLabel = item.labelKey | translate;
+            <li class="layout-menuitem">
+              <a
+                [routerLink]="item.routerLink"
+                routerLinkActive="active-route"
+                [routerLinkActiveOptions]="{ exact: false }"
+                pRipple
+                class="layout-menuitem-link"
+                [attr.aria-label]="itemLabel"
+                [pTooltip]="isCollapsed() ? itemLabel : ''"
+                [tooltipDisabled]="!isCollapsed()"
+                tooltipPosition="right"
+              >
+                <i [class]="item.icon + ' layout-menuitem-icon'" aria-hidden="true"></i>
+                <span class="layout-menuitem-text">{{ itemLabel }}</span>
+              </a>
+            </li>
+          }
+        </ul>
+      </section>
     }
   </nav>
+
+  <div class="layout-sidebar-footer">
+    <button
+      type="button"
+      class="layout-menuitem-link layout-sidebar-feedback"
+      (click)="showFeedbackToast()"
+      [attr.aria-label]="'NAV.FEEDBACK' | translate"
+      [pTooltip]="'NAV.FEEDBACK' | translate"
+      [tooltipDisabled]="!isCollapsed()"
+      tooltipPosition="right"
+    >
+      <i class="pi pi-comment layout-menuitem-icon" aria-hidden="true"></i>
+      <span class="layout-menuitem-text">{{ 'NAV.FEEDBACK' | translate }}</span>
+    </button>
+
+    @let name = displayName() || ('AUTH.USER_PLACEHOLDER' | translate);
+    <button
+      type="button"
+      class="layout-menuitem-link layout-sidebar-user"
+      (click)="toggleUserMenu(userMenu, $event)"
+      aria-haspopup="menu"
+      [attr.aria-expanded]="userMenuOpen()"
+      [attr.aria-label]="'NAV.USER_MENU_FOR' | translate: { name: name }"
+      [pTooltip]="name"
+      [tooltipDisabled]="!isCollapsed()"
+      tooltipPosition="right"
+    >
+      <p-avatar
+        [image]="avatarImage()"
+        [label]="avatarImage() ? undefined : userInitial()"
+        shape="circle"
+        styleClass="layout-sidebar-avatar"
+      />
+      <span class="layout-sidebar-user-name layout-menuitem-text">{{ name }}</span>
+      <i class="pi pi-chevron-down layout-sidebar-user-chevron" aria-hidden="true"></i>
+    </button>
+    <p-menu
+      #userMenu
+      [popup]="true"
+      [appendTo]="'body'"
+      [model]="userMenuItems"
+      styleClass="layout-sidebar-user-menu"
+      (onShow)="onUserMenuShow()"
+      (onHide)="onUserMenuHide()"
+    ></p-menu>
+  </div>
 </div>
