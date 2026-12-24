@@ -4,12 +4,11 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import { TranslateModule } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
-import { TopbarComponent } from '../../shared/layout/topbar/topbar.component';
 
 @Component({
   standalone: true,
   selector: 'app-login',
-  imports: [TranslateModule, ButtonModule, TopbarComponent],
+  imports: [TranslateModule, ButtonModule],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss',
 })
