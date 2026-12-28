@@ -66,12 +66,14 @@ and the E2E database with `E2E_DATABASE_URL` if needed.
 
 Coverage includes:
 
-- unauthenticated `/dashboard` → `/login`: header (`.layout-topbar`) visible
-  with the "Đăng nhập" login button, no avatar/logout, card still has a single
-  SSO button and no inputs (desktop and 390x844 mobile screenshots);
+- unauthenticated `/dashboard` → `/login`: bare SSO card outside the app shell
+  (`.layout-topbar` count 0), single "Đăng nhập với SSO" button and no inputs
+  (desktop and 390x844 mobile screenshots);
 - existing-user login → `/dashboard`: header shows avatar, `Maria Giao Ly`,
-  logout button and no login button; Redis session, cookie flags
-  (`HttpOnly`, `SameSite=Lax`, `Path=/`) and proxy Authorization injection;
+  the user pill (`.layout-topbar-user` with chevron) and the notification
+  button (`.layout-topbar-notification`), no login button; Redis session,
+  cookie flags (`HttpOnly`, `SameSite=Lax`, `Path=/`) and proxy Authorization
+  injection;
 - ID-token-without-email login (`userinfo.user`) → backend calls discovered
   userinfo with `X-OIDC-Access-Token`, links/binds the account and reaches
   `/dashboard`;
@@ -83,9 +85,11 @@ Coverage includes:
   granted;
 - unverified-email-user login → `/access-denied` with no session cookie, `/api/v1/users/me` 401,
   no new Redis session key, and the DB row still has `sso_subject IS NULL`;
-- logout → lands on `/login` with header login button restored (no avatar/logout),
-  Redis session removed, protected routes blocked, and end-session URL carries
-  `id_token_hint` plus `post_logout_redirect_uri`;
+- logout via the topbar user dropdown (user pill `.layout-topbar-user` →
+  "Đăng xuất" menuitem in the `layout-topbar-user-menu` overlay) → lands on
+  `/login` as the bare SSO card (no topbar), Redis session removed, protected
+  routes blocked, and end-session URL carries `id_token_hint` plus
+  `post_logout_redirect_uri`;
 - OIDC callback error (`?error=server_error`) → `302 /login?error=sso_failed`
   with the Vietnamese alert and no stack trace/502 HTML;
 - unauthenticated and forged-token rejection at BFF and backend.
