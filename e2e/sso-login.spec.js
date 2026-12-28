@@ -149,17 +149,14 @@ test.afterAll(async () => {
   if (db) await db.end();
 });
 
-test('unauthenticated /dashboard redirects to /login with header Login button and a single SSO button', async ({ page }, testInfo) => {
+test('unauthenticated /dashboard redirects to /login with a single SSO button and no shell topbar', async ({ page }, testInfo) => {
   const response = await page.goto('/dashboard');
   expect(response.ok()).toBeTruthy();
   await expect(page).toHaveURL(/\/login$/);
 
-  // Auth-aware header on the public login page.
-  const topbar = page.locator('.layout-topbar');
-  await expect(topbar).toBeVisible();
-  await expect(topbar.getByRole('button', { name: 'Đăng nhập', exact: true })).toBeVisible();
-  await expect(topbar.locator('.p-avatar')).toHaveCount(0);
-  await expect(topbar.getByRole('button', { name: 'Đăng xuất' })).toHaveCount(0);
+  // The login route renders the bare SSO card outside the app shell: no
+  // topbar, no header Login/Logout buttons, no avatar.
+  await expect(page.locator('.layout-topbar')).toHaveCount(0);
 
   await expect(page.getByRole('heading', { name: 'Chào mừng đến với Xứ Đoàn!' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Đăng nhập với SSO' })).toBeVisible();
@@ -168,7 +165,7 @@ test('unauthenticated /dashboard redirects to /login with header Login button an
   await page.screenshot({ path: testInfo.outputPath('login-page.png'), fullPage: true });
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(topbar.getByRole('button', { name: 'Đăng nhập', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Đăng nhập với SSO' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('login-page-mobile.png'), fullPage: true });
 });
 
@@ -179,7 +176,11 @@ test('SSO login for an existing user reaches /dashboard, stores session in Redis
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.locator('.layout-topbar .p-avatar')).toBeVisible();
   await expect(page.locator('.layout-topbar-username')).toHaveText('Maria Giao Ly');
-  await expect(page.getByRole('button', { name: 'Đăng xuất' })).toBeVisible();
+  // Logout lives in the user dropdown, not a standalone header button.
+  const userPill = page.locator('.layout-topbar-user');
+  await expect(userPill).toBeVisible();
+  await expect(userPill.locator('.layout-topbar-user-chevron')).toBeVisible();
+  await expect(page.locator('.layout-topbar-notification')).toBeVisible();
   await expect(page.locator('.layout-topbar').getByRole('button', { name: 'Đăng nhập', exact: true })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('signed-in-header.png'), fullPage: true });
 
@@ -316,18 +317,21 @@ test('logout clears the Redis session and blocks protected routes', async ({ pag
   const endSessionRequestPromise = page.waitForRequest((request) =>
     request.url().includes('/application/o/tntt/end-session'),
   );
-  await page.getByRole('button', { name: 'Đăng xuất' }).click();
+  // Logout lives in the topbar user dropdown: click the user pill, then the
+  // single "Đăng xuất" menuitem in the p-menu overlay appended to body.
+  await page.locator('.layout-topbar-user').click();
+  const userMenu = page.locator('.layout-topbar-user-menu');
+  await expect(userMenu).toBeVisible();
+  await userMenu.getByRole('menuitem', { name: 'Đăng xuất' }).click();
   const endSessionRequest = await endSessionRequestPromise;
   const endSessionUrl = new URL(endSessionRequest.url());
   expect(endSessionUrl.searchParams.get('id_token_hint')).toBeTruthy();
   expect(endSessionUrl.searchParams.get('post_logout_redirect_uri')).toBe(BFF_ORIGIN);
   await expect(page).toHaveURL(/\/login$/);
 
-  const topbar = page.locator('.layout-topbar');
-  await expect(topbar).toBeVisible();
-  await expect(topbar.getByRole('button', { name: 'Đăng nhập', exact: true })).toBeVisible();
-  await expect(topbar.locator('.p-avatar')).toHaveCount(0);
-  await expect(topbar.getByRole('button', { name: 'Đăng xuất' })).toHaveCount(0);
+  // After logout, /login is the bare SSO card outside the shell: no topbar.
+  await expect(page.getByRole('button', { name: 'Đăng nhập với SSO' })).toBeVisible();
+  await expect(page.locator('.layout-topbar')).toHaveCount(0);
 
   for (const key of newKeys) {
     await expect.poll(async () => redis.get(key)).toBeNull();
