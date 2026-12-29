@@ -3,7 +3,7 @@
     <p-progressSpinner />
   </div>
 } @else {
-  <div class="grid grid-cols-12 gap-8">
+  <div class="grid grid-cols-12 gap-5">
     <app-stats-widget
       [label]="'DASHBOARD.GENERAL_FUND' | translate"
       [value]="dashboardService.stats()?.generalFund | number"

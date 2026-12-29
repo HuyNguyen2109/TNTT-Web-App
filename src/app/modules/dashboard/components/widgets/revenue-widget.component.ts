@@ -5,7 +5,7 @@ import { DashboardRevenue } from '../../services/dashboard-dummy.service';
   standalone: false,
   selector: 'app-revenue-widget',
   template: `
-    <div class="card mb-8!">
+    <div class="card">
       <div class="font-semibold text-xl mb-4">{{ 'DASHBOARD.REVENUE' | translate }}</div>
       <p-chart type="bar" [data]="chartData()" [options]="chartOptions()" class="h-100" />
     </div>

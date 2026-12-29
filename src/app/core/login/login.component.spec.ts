@@ -38,6 +38,15 @@ describe('LoginComponent', () => {
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
+  it('does not render the header login button on the login page', async () => {
+    const fixture = await setup();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('app-topbar')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.layout-topbar-login')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.layout-topbar')).toBeNull();
+  });
+
   it('shows the friendly error alert when redirected with ?error=sso_failed', async () => {
     const fixture = await setup('sso_failed');
     fixture.detectChanges();

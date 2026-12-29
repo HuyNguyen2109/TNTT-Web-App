@@ -9,60 +9,64 @@
 .layout-wrapper {
   min-height: 100vh;
   position: relative;
+  --layout-current-sidebar-offset: 0px;
+}
+
+/* Desktop static mode: header and content both start right of the sidebar.
+ * Collapsed static mode reserves the compact rail width instead.
+ * Scoped to desktop so mobile offsets cannot lose on specificity. */
+@media screen and (min-width: 992px) {
+  .layout-wrapper.layout-static {
+    --layout-current-sidebar-offset: var(--layout-sidebar-offset, calc(17.5rem + 0.75rem));
+  }
+
+  .layout-wrapper.layout-static.layout-static-inactive {
+    --layout-current-sidebar-offset: var(--layout-sidebar-offset-collapsed, calc(5rem + 0.75rem));
+  }
 }
 
 /* ===================================================
- * Main container — pushed right by sidebar in static mode
+ * Main container — aligned with header, below topbar
  * =================================================== */
 .layout-main-container {
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
   min-height: 100vh;
-  padding: 6rem 2rem 2rem 2rem;
-  transition: margin-left var(--layout-section-transition-duration);
+  margin-left: var(--layout-current-sidebar-offset, 0px);
+  padding: 5rem 2rem 2rem 2rem;
+  transition: margin-left var(--layout-section-transition-duration, 0.3s) ease;
 }
 
 .layout-main {
   flex: 1 1 auto;
 }
 
-/* Static mode: sidebar visible → push content right */
-.layout-wrapper.layout-static .layout-main-container {
-  margin-left: 22rem;
-}
-
-/* Static mode collapsed: sidebar hidden → no margin */
-.layout-wrapper.layout-static.layout-static-inactive .layout-main-container {
-  margin-left: 0;
-  padding-left: 2rem;
-}
-
-/* Overlay mode: sidebar slides over content, no margin shift */
-.layout-wrapper.layout-overlay .layout-main-container {
-  margin-left: 0;
-  padding-left: 2rem;
-}
-
-/* Mobile (≤991px): always no margin */
+/* Mobile (≤991px): sidebar stays as a compact rail and expands over content */
 @media screen and (max-width: 991px) {
-  .layout-wrapper .layout-main-container {
-    margin-left: 0 !important;
-    padding-left: 2rem;
+  .layout-wrapper {
+    --layout-current-sidebar-offset: var(--layout-sidebar-offset-collapsed, calc(5rem + 0.75rem));
+  }
+
+  .layout-main-container {
+    padding: 4.75rem 1.25rem 1.5rem 1.25rem;
   }
 }
 
 /* ===================================================
- * Mobile overlay mask
+ * Mobile / overlay mask
  * =================================================== */
 .layout-mask {
   display: none;
   position: fixed;
   top: 0;
   left: 0;
-  z-index: 998;
+  z-index: 1000;
   width: 100%;
   height: 100%;
-  background-color: var(--p-mask-background, rgba(0, 0, 0, 0.4));
+  background-color: var(--p-mask-background, rgba(20, 43, 74, 0.28));
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
   cursor: pointer;
 }
 

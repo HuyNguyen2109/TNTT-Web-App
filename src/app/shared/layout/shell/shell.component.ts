@@ -4,6 +4,7 @@ import { NgClass } from '@angular/common';
 import { ToastModule } from 'primeng/toast';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { TopbarComponent } from '../topbar/topbar.component';
+import { BreadcrumbComponent } from '../breadcrumb/breadcrumb.component';
 import { LayoutService } from '../layout.service';
 import { Subscription } from 'rxjs';
 import { filter } from 'rxjs/operators';
@@ -11,7 +12,14 @@ import { filter } from 'rxjs/operators';
 @Component({
   standalone: true,
   selector: 'app-shell',
-  imports: [RouterOutlet, ToastModule, SidebarComponent, TopbarComponent, NgClass],
+  imports: [
+    RouterOutlet,
+    ToastModule,
+    SidebarComponent,
+    TopbarComponent,
+    BreadcrumbComponent,
+    NgClass,
+  ],
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.scss',
 })

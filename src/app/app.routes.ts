@@ -35,49 +35,49 @@ export const routes: Routes = [
       {
         path: 'dashboard',
         canActivate: [PermissionGuard],
-        data: { resource: 'dashboard' },
+        data: { resource: 'dashboard', breadcrumb: 'NAV.DASHBOARD' },
         loadChildren: () =>
           import('./modules/dashboard/dashboard.module').then(m => m.DashboardModule),
       },
       {
         path: 'children',
         canActivate: [PermissionGuard],
-        data: { resource: 'children' },
+        data: { resource: 'children', breadcrumb: 'NAV.CHILDREN' },
         loadChildren: () =>
           import('./modules/children/children.module').then(m => m.ChildrenModule),
       },
       {
         path: 'members',
         canActivate: [PermissionGuard],
-        data: { resource: 'members' },
+        data: { resource: 'members', breadcrumb: 'NAV.MEMBERS' },
         loadChildren: () =>
           import('./modules/members/members.module').then(m => m.MembersModule),
       },
       {
         path: 'funds',
         canActivate: [PermissionGuard],
-        data: { resource: 'funds' },
+        data: { resource: 'funds', breadcrumb: 'NAV.FUNDS' },
         loadChildren: () =>
           import('./modules/funds/funds.module').then(m => m.FundsModule),
       },
       {
         path: 'classes',
         canActivate: [PermissionGuard],
-        data: { resource: 'classes' },
+        data: { resource: 'classes', breadcrumb: 'NAV.CLASSES' },
         loadChildren: () =>
           import('./modules/classes/classes.module').then(m => m.ClassesModule),
       },
       {
         path: 'events',
         canActivate: [PermissionGuard],
-        data: { resource: 'events' },
+        data: { resource: 'events', breadcrumb: 'NAV.EVENTS' },
         loadChildren: () =>
           import('./modules/events/events.module').then(m => m.EventsModule),
       },
       {
         path: 'documents',
         canActivate: [PermissionGuard],
-        data: { resource: 'documents' },
+        data: { resource: 'documents', breadcrumb: 'NAV.DOCUMENTS' },
         loadChildren: () =>
           import('./modules/documents/documents.module').then(m => m.DocumentsModule),
       },

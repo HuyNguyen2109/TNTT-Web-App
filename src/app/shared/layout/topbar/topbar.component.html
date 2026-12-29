@@ -1,52 +1,93 @@
 <div class="layout-topbar">
-  <!-- Left: hamburger + logo -->
-  <div class="layout-topbar-logo-container">
-    @if (showMenu() && auth.isAuthenticated()) {
-      <button
-        type="button"
-        class="layout-menu-button layout-topbar-action"
-        (click)="layoutService.onMenuToggle()"
-        [attr.aria-label]="'NAV.MENU' | translate"
-        [pTooltip]="'NAV.MENU' | translate"
-        tooltipPosition="bottom"
-      >
-        <i class="pi pi-bars" aria-hidden="true"></i>
-      </button>
-    }
-    <a class="layout-topbar-logo" routerLink="/">
-      <i class="pi pi-star-fill" aria-hidden="true"></i>
-      <span>Xứ Đoàn</span>
-    </a>
-  </div>
-
   <!-- Right: auth actions -->
   <div class="layout-topbar-actions">
     @if (auth.isAuthenticated()) {
       @let name = displayName() || ('AUTH.USER_PLACEHOLDER' | translate);
+
+      <button
+        type="button"
+        class="layout-topbar-action layout-topbar-notification"
+        (click)="notificationsPanel.toggle($event)"
+        [attr.aria-label]="'NAV.NOTIFICATIONS' | translate"
+        [pTooltip]="'NAV.NOTIFICATIONS' | translate"
+        tooltipPosition="bottom"
+        aria-haspopup="dialog"
+        [attr.aria-expanded]="notificationsOpen()"
+      >
+        <i class="pi pi-bell" aria-hidden="true"></i>
+        @if (hasNotifications()) {
+          <span class="layout-topbar-notification-dot" aria-hidden="true"></span>
+        }
+      </button>
+
+      <p-popover
+        #notificationsPanel
+        styleClass="layout-topbar-notifications-panel"
+        [ariaLabel]="'NAV.NOTIFICATIONS' | translate"
+        (onShow)="onNotificationsShow()"
+        (onHide)="onNotificationsHide()"
+      >
+        <div class="layout-topbar-notifications">
+          <span class="layout-topbar-notifications-title">
+            {{ 'NAV.NOTIFICATIONS' | translate }}
+          </span>
+          @if (hasNotifications()) {
+            <ul class="layout-topbar-notifications-list">
+              @for (notification of notifications(); track $index) {
+                <li class="layout-topbar-notifications-item">
+                  <span class="layout-topbar-notifications-icon" aria-hidden="true">
+                    <i class="pi pi-bell"></i>
+                  </span>
+                  <div class="layout-topbar-notifications-content">
+                    @if (notification.message) {
+                      <span class="layout-topbar-notifications-message">{{ notification.message }}</span>
+                    }
+                    <time
+                      class="layout-topbar-notifications-time"
+                      [attr.datetime]="notification.timestamp"
+                    >{{ notification.displayTime }}</time>
+                  </div>
+                </li>
+              }
+            </ul>
+          } @else {
+            <div class="layout-topbar-notifications-empty">
+              <i class="pi pi-bell" aria-hidden="true"></i>
+              <span>{{ 'NAV.NOTIFICATIONS_EMPTY' | translate }}</span>
+            </div>
+          }
+        </div>
+      </p-popover>
+
       <div class="layout-topbar-menu">
-        <div class="layout-topbar-menu-content">
+        <button
+          type="button"
+          class="layout-topbar-user"
+          (click)="toggleUserMenu(userMenu, $event)"
+          aria-haspopup="menu"
+          [attr.aria-expanded]="userMenuOpen()"
+          [attr.aria-label]="'NAV.USER_MENU_FOR' | translate: { name: name }"
+          [pTooltip]="name"
+          tooltipPosition="bottom"
+        >
           <p-avatar
             [image]="avatarImage()"
             [label]="avatarImage() ? undefined : userInitial()"
             shape="circle"
-            class="layout-topbar-action"
-            [pTooltip]="name"
-            tooltipPosition="bottom"
+            styleClass="layout-topbar-avatar"
           />
           <span class="layout-topbar-username">{{ name }}</span>
-          <button
-            type="button"
-            class="layout-topbar-action"
-            (click)="auth.logout()"
-            pRipple
-            [attr.aria-label]="'NAV.LOGOUT' | translate"
-            [pTooltip]="'NAV.LOGOUT' | translate"
-            tooltipPosition="bottom"
-          >
-            <i class="pi pi-sign-out" aria-hidden="true"></i>
-            <span>{{ 'NAV.LOGOUT' | translate }}</span>
-          </button>
-        </div>
+          <i class="pi pi-chevron-down layout-topbar-user-chevron" aria-hidden="true"></i>
+        </button>
+        <p-menu
+          #userMenu
+          [popup]="true"
+          [appendTo]="'body'"
+          [model]="userMenuItems"
+          styleClass="layout-topbar-user-menu"
+          (onShow)="onUserMenuShow()"
+          (onHide)="onUserMenuHide()"
+        ></p-menu>
       </div>
     } @else {
       <button

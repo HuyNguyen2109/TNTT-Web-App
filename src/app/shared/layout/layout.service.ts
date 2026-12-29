@@ -11,7 +11,7 @@ export class LayoutService {
   private readonly _menuMode = signal<MenuMode>('static');
   readonly menuMode = this._menuMode.asReadonly();
 
-  // Desktop: sidebar collapsed (only applies in static mode)
+  // Desktop: sidebar collapsed to a slim icon rail (only applies in static mode)
   private readonly _staticMenuDesktopInactive = signal(false);
   readonly staticMenuDesktopInactive = this._staticMenuDesktopInactive.asReadonly();
 

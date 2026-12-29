@@ -8,7 +8,20 @@
     "EVENTS": "Sự kiện",
     "DOCUMENTS": "Tài liệu",
     "LOGOUT": "Đăng xuất",
-    "MENU": "Mở menu"
+    "MENU": "Mở menu",
+    "BRAND": "Xứ Đoàn",
+    "EXPAND_SIDEBAR": "Mở rộng thanh điều hướng",
+    "COLLAPSE_SIDEBAR": "Thu gọn thanh điều hướng",
+    "MAIN_NAVIGATION": "Điều hướng chính",
+    "BREADCRUMB": "Đường dẫn",
+    "FEEDBACK": "Góp ý",
+    "FEEDBACK_TOAST": "Tính năng góp ý đang được phát triển",
+    "USER_MENU": "Menu tài khoản",
+    "USER_MENU_FOR": "Menu tài khoản của {{name}}",
+    "NOTIFICATIONS": "Thông báo",
+    "NOTIFICATIONS_EMPTY": "Chưa có thông báo mới",
+    "SECTION_DASHBOARD": "Dashboard",
+    "SECTION_INTERNAL": "Nội bộ"
   },
   "COMMON": {
     "SAVE": "Lưu",
